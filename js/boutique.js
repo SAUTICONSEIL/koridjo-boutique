@@ -28,6 +28,8 @@ function article(p) {
     <a href="#produit-${esc(p.id)}"><h3>${esc(p.court || p.nom)}</h3><div class="prix"><span>${prixDebut(p)}${argent(prixDe(p))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div></a></article>`;
 }
 
+const REPERES = [['machine', 16.3, 51.6, 77, 64.9], ['balai', 10.2, 64.5], ['presse', 33.7, 83.2, 58, 85.5], ['sechoir', 83, 52.8], ['organisateur', 90.3, 56.3]];
+
 const LIEUX = { buanderie: 'img/machine-piece.jpg', cuisine: 'img/presse2.jpg', menage: 'img/balai.jpg', rangement: 'img/orga3beige.jpg', bienetre: 'img/ceinture-chambre.jpg' };
 
 function rayons() {
@@ -44,23 +46,19 @@ function ongletsAccueil() {
 }
 
 function accueil() {
-  const presse = Magasin.produit('presse');
   const m = Magasin.produit('machine');
   const c = Magasin.produit('ceinture');
   const actif = p => p && p.etat !== 'masque';
   const attente = visibles().filter(p => !enVente(p));
-  return `<section class="entree"><picture><source media="(max-width:940px)" srcset="img/entree-mobile.jpg"><img src="img/entree.jpg" alt="Une maison orange creusée dans un mur blanc, avec un presse agrumes en inox, des oranges et du linge plié"></picture><div class="mots">
-      <h1>La maison se simplifie, pièce par pièce.</h1>
-      <p>Des objets pratiques, choisis avec soin et vendus au juste prix. Livrés à Abidjan, dans toute la Côte d’Ivoire et en Afrique.</p>
-      <div class="actes"><a class="bouton" href="#boutique">Voir la boutique</a><a class="bouton contour" href="#livraison">Calculer ma livraison</a></div>
-    </div>${actif(presse) ? `<a class="puce verre" href="#produit-presse"><span>${esc(presse.court)}<b class="prix">${argent(prixDe(presse))}</b></span><i aria-hidden="true">+</i></a>` : ''}</section>
+  return `<section class="ouverture"><div class="scenique"><picture><source media="(max-width:760px)" srcset="img/lettres-mobile.jpg"><img src="img/lettres.jpg" alt="Le nom Koridjo sculpté en grand, entouré des articles de la boutique et d’oranges" width="2400" height="890"></picture>${REPERES.map(([id, x, y, mx, my]) => { const p = Magasin.produit(id); return actif(p) ? `<a class="repere${mx ? '' : ' grandEcran'}${x > 75 ? ' versGauche' : x < 25 ? ' versDroite' : ''}" style="--x:${x}%;--y:${y}%;--mx:${mx || 0}%;--my:${my || 0}%" href="#produit-${id}"><i></i><span class="verre">${esc(p.court)}<b class="prix">${prixDebut(p)}${argent(prixDe(p))}</b></span></a>` : ''; }).join('')}</div>
+    <div class="large accroche"><h1>La maison se simplifie, pièce par pièce.</h1><div><p>Des objets pratiques, choisis avec soin et vendus au juste prix. Livrés à Abidjan, dans toute la Côte d’Ivoire et en Afrique.</p><div class="actes"><a class="bouton" href="#boutique">Voir la boutique</a><a class="bouton contour" href="#livraison">Calculer ma livraison</a></div></div></div></section>
   <nav class="bande rayonsAccueil" aria-label="Rayons"><div class="large">${rayons()}</div></nav>
   <section class="bande"><div class="large" id="selection">${ongletsAccueil()}</div></section>
   ${actif(m) ? `<section class="bande"><div class="large vedette"><div class="image"><img id="vueMachine" src="img/machine-violet.jpg" alt="${esc(m.nom)}"></div><div class="mots"><h2>${esc(m.accroche)}</h2><p>${esc(m.description)}</p><div class="pastilles">${(m.options[0]?.valeurs || []).filter(v => v.image).map((v, i) => `<button data-machine="${esc(v.image)}" style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}" aria-pressed="${!i}"></button>`).join('')}</div><ul>${m.points.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="prix">${argent(prixDe(m))}</div><a class="bouton" href="#produit-machine">Découvrir la machine</a></div></div></section>` : ''}
   ${actif(c) ? `<section class="bande" style="padding-top:0"><div class="large pleine"><img src="img/ceinture-chambre.jpg" alt="La ceinture chauffante posée sur un lit, lampe allumée" loading="lazy"><div class="verre"><h2>${esc(c.accroche)}</h2><p>Une ceinture sans fil, trois niveaux de chaleur et un massage vibrant, à la maison comme au travail.</p><div class="prix">${argent(prixDe(c))}${c.promo ? `<s>${argent(c.prix)}</s>` : ''}</div><a class="bouton" href="#produit-ceinture">Voir la ceinture</a></div></div></section>` : ''}
   ${attente.length ? `<section class="bande"><div class="large"><div class="titreLigne"><h2>Bientôt en boutique</h2><a href="#arrivages">Tous les arrivages</a></div><div class="rayon">${attente.slice(0, 4).map(article).join('')}</div></div></section>` : ''}
-  <section class="bande"><div class="large trajet"><div><h2>Le prix de la livraison, avant de commander.</h2><p>Choisissez votre commune, votre ville ou votre pays. Le tarif affiché est celui qui s’ajoute à votre panier.</p></div>${calculateur()}</div></section>
-  <section class="bande" style="padding-top:0"><div class="large"><h2>Commander simplement</h2><ol class="etapes"><li><h3>Remplissez le panier</h3><p>Pas de compte à créer, ni de mot de passe à retenir.</p></li><li><h3>Indiquez où livrer</h3><p>Un nom, un téléphone, un quartier. Le total s’affiche avec la livraison comprise.</p></li><li><h3>Confirmez avec la boutique</h3><p>Wave, Orange Money, MTN, Moov, carte bancaire ou paiement à la livraison selon la zone.</p></li></ol></div></section>`;
+  <section class="bande"><div class="large expedition"><div class="colis"><img src="img/colis.jpg" alt="Des colis Koridjo prêts à partir" loading="lazy"></div><div class="mots"><h2>Votre colis, livré jusqu’à vous.</h2><p>Touchez votre destination : le tarif affiché est celui qui s’ajoute à votre panier.</p>${calculateur()}</div></div></section>
+  <section class="bande" style="padding-top:0"><div class="large"><div class="titreLigne"><h2>Trois gestes, et c’est commandé.</h2></div>${gestes()}</div></section>`;
 }
 
 const grille = (l, suite) => {
@@ -68,7 +66,29 @@ const grille = (l, suite) => {
   return `<div class="rayon">${l.map(article).join('')}${suite ? `<a class="versTout s${reste}" href="#boutique"><b>Toute la boutique</b><span>Voir les ${visibles().length} articles, par rayon et par prix</span></a>` : ''}</div>`;
 };
 
-const calculateur = () => `<div class="calcul">${selecteurZones('zoneCalcul')}<div class="prix" data-frais></div><p data-note></p></div>`;
+const calculateur = () => '<div class="calcul" id="destinations"></div>';
+
+function dessinerDestinations() {
+  const e = $('#destinations');
+  if (!e) return;
+  const zones = Magasin.zones().filter(z => z.actif !== false);
+  const groupes = [...new Set(zones.map(z => z.groupe))];
+  const z = zoneChoisie() || zones[0];
+  const g = groupes.includes(etat.groupe) ? etat.groupe : z?.groupe;
+  e.innerHTML = `<div class="segments" role="group" aria-label="Où livrer ?">${groupes.map(x => `<button data-groupe="${esc(x)}" aria-pressed="${x === g}">${esc(x).replace(' et environs', '<span> et environs</span>')}</button>`).join('')}</div>
+    <div class="villes" role="group" aria-label="Destination">${zones.filter(x => x.groupe === g).map(x => `<button data-dest="${esc(x.id)}" aria-pressed="${x.id === z?.id}">${esc(x.nom)}</button>`).join('')}</div>
+    <div class="bordereau" aria-live="polite"><div><span>Livraison</span><b>${esc(z?.nom || '')}</b></div><div class="prix" data-frais></div><p data-note></p></div>`;
+}
+
+function gestes() {
+  const l = visibles().filter(p => enVente(p)).slice(0, 2);
+  const total = l.reduce((s, p) => s + prixDe(p), 0);
+  const z = Magasin.zones().find(x => x.prix !== null && x.actif !== false && !x.parKg);
+  return `<ol class="gestes">
+    <li><div class="apercu" aria-hidden="true"><div class="papier">${l.map(p => `<div class="mini"><span class="image">${visuel(p)}</span><span>${esc(p.court || p.nom)}</span><b>${argent(prixDe(p))}</b></div>`).join('')}<div class="mini somme2"><span>Articles</span><b>${argent(total)}</b></div></div></div><h3>Remplissez le panier</h3><p>Pas de compte à créer, ni de mot de passe à retenir.</p></li>
+    <li><div class="apercu" aria-hidden="true"><div class="papier"><div class="faux"><span>Prénom et nom</span>Awa Koné</div><div class="faux"><span>Quartier</span>Cocody, Abidjan</div>${z ? `<div class="mini somme2"><span>Livraison</span><b>${argent(z.prix)}</b></div>` : ''}</div></div><h3>Indiquez où livrer</h3><p>Un nom, un téléphone, un quartier. Le total s’affiche avec la livraison comprise.</p></li>
+    <li><div class="apercu" aria-hidden="true"><div class="message">Bonjour Koridjo Boutique, voici ma commande.<b>Total : ${argent(total + (z?.prix || 0))}</b></div><div class="message reponse">Bien reçu Awa, on prépare votre colis.</div><div class="moyensListe">${['Wave', 'Orange Money', 'MTN', 'Moov', 'Carte'].map(x => `<span>${x}</span>`).join('')}</div></div><h3>Confirmez sur WhatsApp</h3><p>La boutique vous répond. Vous payez par mobile money, par carte ou à la livraison selon la zone.</p></li></ol>`;
+}
 
 function majFrais() {
   const f = fraisLivraison(zoneChoisie(), Magasin.panier());
@@ -220,7 +240,7 @@ function livraison() {
   return `<section class="bande premiere"><div class="large trajet"><div><h1>Livraison</h1><p>À Abidjan, dans toute la Côte d’Ivoire et en Afrique. Aucun frais n’est ajouté sans vous prévenir.</p></div>${calculateur()}</div></section><section class="bande" style="padding-top:0"><div class="large tarifs">${Object.entries(g).map(([n, l]) => `<div><h2>${esc(n)}</h2><dl>${l.map(z => `<div><dt>${esc(z.nom)}</dt><dd>${z.prix === null ? 'Sur demande' : argent(z.prix) + (z.parKg ? ' le kg' : '')}</dd></div>`).join('')}</dl></div>`).join('')}</div></section>`;
 }
 
-const apropos = () => `<section class="bande premiere"><div class="large apropos"><div class="image"><img src="img/entree.jpg" alt="La maison Koridjo"></div><div><h1>Koridjo Boutique</h1><p>Née en Côte d’Ivoire il y a environ un an, la boutique choisit des objets pratiques, nouveaux et accessibles qui font gagner du temps à la maison.</p><p>Mini électroménager, petites machines, accessoires de cuisine et de ménage : chaque article a une tâche précise et la fait simplement.</p><p>Aujourd’hui la boutique livre aussi ses clients dans les pays voisins.</p><div class="actes" style="margin-top:26px"><a class="bouton" href="#boutique">Voir la boutique</a></div></div></div></section>`;
+const apropos = () => `<section class="bande premiere"><div class="large apropos"><div class="image"><img src="img/colis.jpg" alt="Des colis Koridjo prêts à partir"></div><div><h1>Koridjo Boutique</h1><p>Née en Côte d’Ivoire il y a environ un an, la boutique choisit des objets pratiques, nouveaux et accessibles qui font gagner du temps à la maison.</p><p>Mini électroménager, petites machines, accessoires de cuisine et de ménage : chaque article a une tâche précise et la fait simplement.</p><p>Aujourd’hui la boutique livre aussi ses clients dans les pays voisins.</p><div class="actes" style="margin-top:26px"><a class="bouton" href="#boutique">Voir la boutique</a></div></div></div></section>`;
 
 const perdu = () => `<section class="bande premiere"><div class="large vide"><h1>Cette page n’existe plus</h1><p>L’article a été retiré de la vente ou le lien est incomplet.</p><a class="bouton" href="#boutique">Voir la boutique</a></div></section>`;
 
@@ -269,6 +289,7 @@ function afficher(haut = true) {
   vue.innerHTML = html;
   $$('.tete nav a').forEach(a => a.hash === '#' + h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   majResultats();
+  dessinerDestinations();
   majFrais();
   compter();
   if (haut) { scrollTo(0, 0); if (document.activeElement?.matches('a')) vue.focus({ preventScroll: true }); }
@@ -295,6 +316,8 @@ document.addEventListener('click', async e => {
     $$('[data-option]').find(b => b.dataset.valeur === d.valeur)?.focus();
   }
   if ('plus' in d || 'moins' in d) { etat.quantite = Math.max(1, etat.quantite + ('plus' in d ? 1 : -1)); $('#qte').textContent = etat.quantite; }
+  if ('groupe' in d) { etat.groupe = d.groupe; dessinerDestinations(); majFrais(); $$('[data-groupe]').find(b => b.dataset.groupe === d.groupe)?.focus(); }
+  if ('dest' in d) { etat.zone = d.dest; Coffre.ecrire('zone', d.dest); dessinerDestinations(); majFrais(); $(`[data-dest="${CSS.escape(d.dest)}"]`)?.focus(); }
   if ('vue' in d) { etat.vue = d.vue; $('#selection').innerHTML = ongletsAccueil(); $(`[data-vue="${d.vue}"]`).focus(); }
   if ('machine' in d) { $('#vueMachine').src = d.machine; $$('[data-machine]').forEach(b => b.setAttribute('aria-pressed', b === t)); }
   if (t.id === 'ouvrirCherche') montrerCherche($('#panneau').hidden);
