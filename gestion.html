@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Gestion Koridjo</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Koridjo">
+<link rel="manifest" href="gestion.webmanifest">
+<link rel="icon" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/gestion.css">
+</head>
+<body>
+<div class="decor" aria-hidden="true"></div>
+<header class="barre verre">
+  <img src="img/logo.png" alt="Koridjo Boutique" width="900" height="800">
+  <nav id="menu" aria-label="Gestion"></nav>
+  <a class="retour" href="index.html" id="retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.500-5.500h13L20 10M5 12v8h14v-8M4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10"/></svg><span>Voir la boutique</span></a>
+</header>
+<main id="vue"></main>
+<dialog id="fenetre"></dialog>
+<div class="bulle verre" id="bulle" role="tooltip"></div>
+<div class="annonce verre" id="annonce" role="status"></div>
+<script src="js/donnees.js"></script>
+<script src="js/magasin.js"></script>
+<script src="js/graphes.js"></script>
+<script src="js/gestion.js"></script>
+</body>
+</html>

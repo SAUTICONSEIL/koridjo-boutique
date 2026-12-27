@@ -1,0 +1,133 @@
+const memoire = {};
+
+const Coffre = {
+  lire(cle, defaut) {
+    try {
+      const v = localStorage.getItem('koridjo.' + cle);
+      if (v !== null) return JSON.parse(v);
+    } catch (e) {}
+    return cle in memoire ? JSON.parse(memoire[cle]) : defaut;
+  },
+  ecrire(cle, valeur) {
+    const v = JSON.stringify(valeur);
+    memoire[cle] = v;
+    try {
+      localStorage.setItem('koridjo.' + cle, v);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+};
+
+const canal = 'BroadcastChannel' in window ? new BroadcastChannel('koridjo') : null;
+
+const Magasin = {
+  produits: () => Coffre.lire('produits', PRODUITS_DEPART).map(p => {
+    const d = p.dessin && !p.images?.length && PRODUITS_DEPART.find(x => x.id === p.id);
+    return d ? { ...p, images: d.images, combinaisons: d.combinaisons, options: d.options, rendu: true } : p;
+  }),
+  produit: id => Magasin.produits().find(p => p.id === id),
+  sauverProduits: l => Coffre.ecrire('produits', l),
+  categories: () => Coffre.lire('categories', CATEGORIES_DEPART),
+  sauverCategories: l => Coffre.ecrire('categories', l),
+  zones: () => Coffre.lire('zones', ZONES_DEPART),
+  sauverZones: l => Coffre.ecrire('zones', l),
+  commandes: () => Coffre.lire('commandes', []),
+  sauverCommandes: l => Coffre.ecrire('commandes', l),
+  panier: () => Coffre.lire('panier', []),
+  sauverPanier: l => Coffre.ecrire('panier', l),
+  ajouterCommande(c) {
+    const l = Magasin.commandes();
+    l.unshift(c);
+    Magasin.sauverCommandes(l);
+    canal?.postMessage({ type: 'commande', ref: c.ref });
+  }
+};
+
+const Medias = {
+  ouvrir: () => new Promise((ok, non) => {
+    const r = indexedDB.open('koridjo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('videos');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => non(r.error);
+  }),
+  async sauver(id, fichier) {
+    const b = await Medias.ouvrir();
+    return new Promise((ok, non) => {
+      const t = b.transaction('videos', 'readwrite');
+      t.objectStore('videos').put(fichier, id);
+      t.oncomplete = ok;
+      t.onerror = () => non(t.error);
+    });
+  },
+  async lire(id) {
+    const b = await Medias.ouvrir();
+    return new Promise(ok => {
+      const r = b.transaction('videos').objectStore('videos').get(id);
+      r.onsuccess = () => ok(r.result || null);
+      r.onerror = () => ok(null);
+    });
+  }
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nombre = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const argent = n => n === null || n === undefined ? 'À confirmer' : nombre(n) + '\u00a0F';
+const sansAccent = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const enVente = p => (p.etat || 'vente') === 'vente';
+const rupture = p => typeof p.stock === 'number' && p.stock <= 0;
+
+function prixDe(p, choix = {}) {
+  let base = p.prix;
+  for (const o of p.options || []) {
+    const v = o.valeurs.find(x => x.v === choix[o.nom]);
+    if (v && v.prix) base = v.prix;
+  }
+  return p.promo && p.promo < base ? p.promo : base;
+}
+
+function poidsDe(p, choix = {}) {
+  let w = p.poids;
+  for (const o of p.options || []) {
+    const v = o.valeurs.find(x => x.v === choix[o.nom]);
+    if (v && v.poids) w = v.poids;
+  }
+  return w ?? null;
+}
+
+function fraisLivraison(zone, lignes) {
+  if (!zone) return { montant: null, note: '' };
+  if (zone.prix === null) return { montant: null, note: 'Nous vous donnons le tarif sur WhatsApp avant tout paiement.' };
+  if (!zone.parKg) return { montant: zone.prix, note: '' };
+  let kg = 0;
+  for (const l of lignes) {
+    const p = Magasin.produit(l.id);
+    const w = p ? poidsDe(p, l.choix) : null;
+    if (w === null) return { montant: null, note: `${nombre(zone.prix)} F par kilo. Le poids exact est confirmé sur WhatsApp avant tout paiement.` };
+    kg += w * l.q;
+  }
+  const facture = Math.max(1, Math.ceil(kg - 1e-9));
+  return { montant: facture * zone.prix, note: `${facture} kg facturé${facture > 1 ? 's' : ''} à ${nombre(zone.prix)} F le kilo.` };
+}
+
+function imageDe(p, choix = {}) {
+  const combinaison = p.combinaisons?.[(p.options || []).map(o => choix[o.nom]).join('|')];
+  if (combinaison && p.images?.includes(combinaison)) return combinaison;
+  for (const o of p.options || []) {
+    const v = o.valeurs.find(x => x.v === choix[o.nom]);
+    if (v?.image && p.images?.includes(v.image)) return v.image;
+  }
+  return p.images?.[0] || '';
+}
+
+function visuel(p, choix) {
+  const i = imageDe(p, choix);
+  return i ? `<img src="${esc(i)}" alt="${esc(p.nom)}" loading="lazy">` : `<span class="initiale">${esc(p.nom[0] || 'K')}</span>`;
+}
+
+function lienWhatsApp(texte) {
+  return `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(texte)}`;
+}
