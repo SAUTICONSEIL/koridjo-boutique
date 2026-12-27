@@ -28,14 +28,19 @@ function article(p) {
     <a href="#produit-${esc(p.id)}"><h3>${esc(p.court || p.nom)}</h3><div class="prix"><span>${prixDebut(p)}${argent(prixDe(p))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div></a></article>`;
 }
 
-const LIEUX = [['cuisine', 'img/presse2.jpg', 'Presser, préparer, servir.'], ['buanderie', 'img/machine-piece.jpg', 'Laver et sécher le petit linge, même sans buanderie.'], ['rangement', 'img/orga5beige.jpg', 'Chaque chose à son étage.'], ['bienetre', 'img/ceinture-chambre.jpg', 'La chaleur qui suit partout.'], ['menage', 'img/balai.jpg', 'Des sols propres, les mains au sec.']];
+const LIEUX = { buanderie: 'img/machine-piece.jpg', cuisine: 'img/presse2.jpg', menage: 'img/balai.jpg', rangement: 'img/orga3beige.jpg', bienetre: 'img/ceinture-chambre.jpg' };
+
+function rayons() {
+  const l = visibles();
+  return Magasin.categories().map(c => ({ c, l: l.filter(p => p.categorie === c.id) })).filter(x => x.l.length).map(({ c, l }) => `<a class="lieu" href="#rayon-${esc(c.id)}"><span class="image"><img src="${esc(LIEUX[c.id] || imageDe(l[0]))}" alt=""></span><span><b>${esc(c.nom)}</b>${l.length} article${l.length > 1 ? 's' : ''}</span></a>`).join('');
+}
 
 function ongletsAccueil() {
   const l = visibles().filter(enVente);
   const vues = [['', 'Tout', l], ['neuf', 'Nouveautés', l.filter(p => p.nouveau)], ['promo', 'Promotions', l.filter(p => p.promo)]].filter(v => v[2].length);
   const v = vues.find(x => x[0] === etat.vue) || vues[0];
   if (!v) return '';
-  return `<div class="titreLigne"><div class="onglets" role="group" aria-label="Sélection">${vues.map(x => `<button data-vue="${x[0]}" aria-pressed="${x === v}">${x[1]}</button>`).join('')}</div><a href="#boutique">Voir toute la boutique</a></div>${grille(v[2].slice(0, 8))}`;
+  return `<div class="titreLigne"><h2>Nos articles</h2><div class="onglets" role="group" aria-label="Sélection">${vues.map(x => `<button data-vue="${x[0]}" aria-pressed="${x === v}">${x[1]}</button>`).join('')}</div></div>${grille(v[2].slice(0, 7), true)}`;
 }
 
 function accueil() {
@@ -44,22 +49,24 @@ function accueil() {
   const c = Magasin.produit('ceinture');
   const actif = p => p && p.etat !== 'masque';
   const attente = visibles().filter(p => !enVente(p));
-  const noms = Object.fromEntries(Magasin.categories().map(x => [x.id, x.nom]));
   return `<section class="entree"><picture><source media="(max-width:940px)" srcset="img/entree-mobile.jpg"><img src="img/entree.jpg" alt="Une maison orange creusée dans un mur blanc, avec un presse agrumes en inox, des oranges et du linge plié"></picture><div class="mots">
       <h1>La maison se simplifie, pièce par pièce.</h1>
       <p>Des objets pratiques, choisis avec soin et vendus au juste prix. Livrés à Abidjan, dans toute la Côte d’Ivoire et en Afrique.</p>
       <div class="actes"><a class="bouton" href="#boutique">Voir la boutique</a><a class="bouton contour" href="#livraison">Calculer ma livraison</a></div>
     </div>${actif(presse) ? `<a class="puce verre" href="#produit-presse"><span>${esc(presse.court)}<b class="prix">${argent(prixDe(presse))}</b></span><i aria-hidden="true">+</i></a>` : ''}</section>
+  <nav class="bande rayonsAccueil" aria-label="Rayons"><div class="large">${rayons()}</div></nav>
   <section class="bande"><div class="large" id="selection">${ongletsAccueil()}</div></section>
-  <section class="bande" style="padding-top:0"><div class="large"><div class="titreLigne"><h2>Entrez dans la maison</h2></div><div class="lieux">${LIEUX.filter(x => noms[x[0]]).map(([id, img, t]) => `<a class="lieu" href="#rayon-${id}"><div class="image"><img src="${img}" alt="" loading="lazy"></div><h3>${esc(noms[id])}</h3><p>${t}</p></a>`).join('')}</div></div></section>
-  ${actif(m) ? `<section class="bande" style="background:var(--ivoire)"><div class="large vedette"><div class="image"><img id="vueMachine" src="img/machine-violet.jpg" alt="${esc(m.nom)}"></div><div class="mots"><h2>${esc(m.accroche)}</h2><p>${esc(m.description)}</p><div class="pastilles">${(m.options[0]?.valeurs || []).filter(v => v.image).map((v, i) => `<button data-machine="${esc(v.image)}" style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}" aria-pressed="${!i}"></button>`).join('')}</div><ul>${m.points.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="prix">${argent(prixDe(m))}</div><a class="bouton" href="#produit-machine">Découvrir la machine</a></div></div></section>` : ''}
-  ${actif(c) ? `<section class="pleine"><img src="img/ceinture-chambre.jpg" alt="La ceinture chauffante posée sur un lit, lampe allumée" loading="lazy"><div class="verre"><h2>${esc(c.accroche)}</h2><p>Une ceinture sans fil, trois niveaux de chaleur et un massage vibrant, à la maison comme au travail.</p><div class="prix">${argent(prixDe(c))}${c.promo ? `<s>${argent(c.prix)}</s>` : ''}</div><a class="bouton" href="#produit-ceinture">Voir la ceinture</a></div></section>` : ''}
+  ${actif(m) ? `<section class="bande"><div class="large vedette"><div class="image"><img id="vueMachine" src="img/machine-violet.jpg" alt="${esc(m.nom)}"></div><div class="mots"><h2>${esc(m.accroche)}</h2><p>${esc(m.description)}</p><div class="pastilles">${(m.options[0]?.valeurs || []).filter(v => v.image).map((v, i) => `<button data-machine="${esc(v.image)}" style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}" aria-pressed="${!i}"></button>`).join('')}</div><ul>${m.points.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="prix">${argent(prixDe(m))}</div><a class="bouton" href="#produit-machine">Découvrir la machine</a></div></div></section>` : ''}
+  ${actif(c) ? `<section class="bande" style="padding-top:0"><div class="large pleine"><img src="img/ceinture-chambre.jpg" alt="La ceinture chauffante posée sur un lit, lampe allumée" loading="lazy"><div class="verre"><h2>${esc(c.accroche)}</h2><p>Une ceinture sans fil, trois niveaux de chaleur et un massage vibrant, à la maison comme au travail.</p><div class="prix">${argent(prixDe(c))}${c.promo ? `<s>${argent(c.prix)}</s>` : ''}</div><a class="bouton" href="#produit-ceinture">Voir la ceinture</a></div></div></section>` : ''}
   ${attente.length ? `<section class="bande"><div class="large"><div class="titreLigne"><h2>Bientôt en boutique</h2><a href="#arrivages">Tous les arrivages</a></div><div class="rayon">${attente.slice(0, 4).map(article).join('')}</div></div></section>` : ''}
   <section class="bande"><div class="large trajet"><div><h2>Le prix de la livraison, avant de commander.</h2><p>Choisissez votre commune, votre ville ou votre pays. Le tarif affiché est celui qui s’ajoute à votre panier.</p></div>${calculateur()}</div></section>
   <section class="bande" style="padding-top:0"><div class="large"><h2>Commander simplement</h2><ol class="etapes"><li><h3>Remplissez le panier</h3><p>Pas de compte à créer, ni de mot de passe à retenir.</p></li><li><h3>Indiquez où livrer</h3><p>Un nom, un téléphone, un quartier. Le total s’affiche avec la livraison comprise.</p></li><li><h3>Confirmez avec la boutique</h3><p>Wave, Orange Money, MTN, Moov, carte bancaire ou paiement à la livraison selon la zone.</p></li></ol></div></section>`;
 }
 
-const grille = l => `<div class="rayon${l.length > 4 && l.length % 4 && l.length % 3 === 0 ? ' trois' : ''}">${l.map(article).join('')}</div>`;
+const grille = (l, suite) => {
+  const reste = 4 - l.length % 4;
+  return `<div class="rayon">${l.map(article).join('')}${suite ? `<a class="versTout s${reste}" href="#boutique"><b>Toute la boutique</b><span>Voir les ${visibles().length} articles, par rayon et par prix</span></a>` : ''}</div>`;
+};
 
 const calculateur = () => `<div class="calcul">${selecteurZones('zoneCalcul')}<div class="prix" data-frais></div><p data-note></p></div>`;
 
@@ -264,7 +271,7 @@ function afficher(haut = true) {
   majResultats();
   majFrais();
   compter();
-  if (haut) scrollTo(0, 0);
+  if (haut) { scrollTo(0, 0); if (document.activeElement?.matches('a')) vue.focus({ preventScroll: true }); }
 }
 
 document.addEventListener('click', async e => {
