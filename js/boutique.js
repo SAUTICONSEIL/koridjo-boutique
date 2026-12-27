@@ -45,7 +45,7 @@ function accueil() {
   const actif = p => p && p.etat !== 'masque';
   const attente = visibles().filter(p => !enVente(p));
   const noms = Object.fromEntries(Magasin.categories().map(x => [x.id, x.nom]));
-  return `<section class="entree"><picture><source media="(max-width:820px)" srcset="img/entree-mobile.jpg"><img src="img/entree.jpg" alt="Une maison orange creusée dans un mur blanc, avec un presse agrumes en inox, des oranges et du linge plié"></picture><div class="mots">
+  return `<section class="entree"><picture><source media="(max-width:940px)" srcset="img/entree-mobile.jpg"><img src="img/entree.jpg" alt="Une maison orange creusée dans un mur blanc, avec un presse agrumes en inox, des oranges et du linge plié"></picture><div class="mots">
       <h1>La maison se simplifie, pièce par pièce.</h1>
       <p>Des objets pratiques, choisis avec soin et vendus au juste prix. Livrés à Abidjan, dans toute la Côte d’Ivoire et en Afrique.</p>
       <div class="actes"><a class="bouton" href="#boutique">Voir la boutique</a><a class="bouton contour" href="#livraison">Calculer ma livraison</a></div>
