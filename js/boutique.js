@@ -87,7 +87,7 @@ function gestes() {
   return `<ol class="gestes">
     <li><div class="apercu" aria-hidden="true"><div class="papier">${l.map(p => `<div class="mini"><span class="image">${visuel(p)}</span><span>${esc(p.court || p.nom)}</span><b>${argent(prixDe(p))}</b></div>`).join('')}<div class="mini somme2"><span>Articles</span><b>${argent(total)}</b></div></div></div><h3>Remplissez le panier</h3><p>Pas de compte à créer, ni de mot de passe à retenir.</p></li>
     <li><div class="apercu" aria-hidden="true"><div class="papier"><div class="faux"><span>Prénom et nom</span>Awa Koné</div><div class="faux"><span>Quartier</span>Cocody, Abidjan</div>${z ? `<div class="mini somme2"><span>Livraison</span><b>${argent(z.prix)}</b></div>` : ''}</div></div><h3>Indiquez où livrer</h3><p>Un nom, un téléphone, un quartier. Le total s’affiche avec la livraison comprise.</p></li>
-    <li><div class="apercu" aria-hidden="true"><div class="message">Bonjour Koridjo Boutique, voici ma commande.<b>Total : ${argent(total + (z?.prix || 0))}</b></div><div class="message reponse">Bien reçu Awa, on prépare votre colis.</div><div class="moyensListe">${['Wave', 'Orange Money', 'MTN', 'Moov', 'Carte'].map(x => `<span>${x}</span>`).join('')}</div></div><h3>Confirmez sur WhatsApp</h3><p>La boutique vous répond. Vous payez par mobile money, par carte ou à la livraison selon la zone.</p></li></ol>`;
+    <li><div class="apercu" aria-hidden="true"><div class="papier">${PAIEMENTS.slice(0, 3).map((m, i) => `<div class="mini"><i class="pastille m${i}"></i><span>${esc(m)}</span>${i ? '' : '<b>✓</b>'}</div>`).join('')}<div class="faussePaie">Payer ${argent(total + (z?.prix || 0))}</div></div></div><h3>Payez sur le site</h3><p>Wave, Orange Money, MTN, Moov ou carte bancaire. Votre commande part aussitôt en préparation.</p></li></ol>`;
 }
 
 function majFrais() {
@@ -154,7 +154,7 @@ const sousTotal = l => l.reduce((s, x) => s + prixDe(x.p, x.choix) * x.q, 0);
 function resume(l, bouton) {
   const f = fraisLivraison(zoneChoisie(), l);
   const s = sousTotal(l);
-  return `<aside class="total"><h2>Votre total</h2><dl><div><dt>Articles</dt><dd>${argent(s)}</dd></div><div><dt>Livraison, ${esc(zoneChoisie()?.nom || 'zone à choisir')}</dt><dd>${argent(f.montant)}</dd></div></dl>${f.note ? `<p>${esc(f.note)}</p>` : ''}${etat.zone === 'abidjan' ? '<p>Un lieu très éloigné du Grand Abidjan ajoute 500 F. La boutique vous le dit avant de valider.</p>' : ''}<div class="somme"><span>${f.montant === null ? 'Hors livraison' : 'À payer'}</span><span class="prix">${argent(s + (f.montant || 0))}</span></div>${bouton}</aside>`;
+  return `<aside class="total"><h2>Votre total</h2><dl><div><dt>Articles</dt><dd>${argent(s)}</dd></div><div><dt>Livraison, ${esc(zoneChoisie()?.nom || 'zone à choisir')}</dt><dd>${argent(f.montant)}</dd></div></dl>${f.note ? `<p>${esc(f.note)}</p>` : ''}${etat.zone === 'abidjan' ? '<p>Votre commune est très éloignée ? Choisissez « Grand Abidjan, zone éloignée ».</p>' : ''}<div class="somme"><span>${f.montant === null ? 'Hors livraison' : 'À payer'}</span><span class="prix">${argent(s + (f.montant || 0))}</span></div>${bouton}</aside>`;
 }
 
 function panier() {
@@ -168,15 +168,14 @@ function commande() {
   if (!l.length) return panier();
   const b = Coffre.lire('brouillon', {});
   const champ = (id, nom, extra = '', plein = '') => `<label class="champ ${plein}" for="${id}">${nom}<input id="${id}" name="${id}" value="${esc(b[id])}" ${extra}></label>`;
-  return `<section class="bande premiere"><div class="large"><h1>Votre commande</h1><form id="formulaire" class="caisse" novalidate><div class="formulaire">
+  return `<section class="bande premiere"><div class="large">${etapes(1)}<h1>Où livrer ?</h1><form id="formulaire" class="caisse" novalidate><div class="formulaire">
     ${champ('prenom', 'Prénom', 'required autocomplete="given-name"')}${champ('nom', 'Nom', 'required autocomplete="family-name"')}
     ${champ('telephone', 'Téléphone', 'required type="tel" autocomplete="tel" placeholder="+225"')}${champ('email', 'Adresse mail, si vous en avez une', 'type="email" autocomplete="email"')}
     <div class="plein">${selecteurZones('zoneCommande')}</div>
     ${champ('ville', 'Ville', 'required')}${champ('quartier', 'Commune ou quartier', 'required')}
     <label class="champ plein" for="indications">Repères pour le livreur<textarea id="indications" name="indications">${esc(b.indications)}</textarea></label>
-    <fieldset class="moyens plein"><legend>Votre moyen de paiement</legend>${PAIEMENTS.map((m, i) => `<label><input type="radio" name="paiement" value="${esc(m)}"${(b.paiement || PAIEMENTS[0]) === m ? ' checked' : ''}>${esc(m)}</label>`).join('')}</fieldset>
     <p class="erreur plein" id="erreur" role="alert"></p></div>
-    ${resume(l, '<button class="bouton" type="submit">Valider la commande</button><p>Aucun paiement n’est prélevé à cette étape.</p>')}</form></div></section>`;
+    ${resume(l, fraisLivraison(zoneChoisie(), l).montant === null ? '<button class="bouton" type="submit">Demander le tarif de livraison</button><p>La boutique vous donne le tarif exact, puis vous payez.</p>' : '<button class="bouton" type="submit">Continuer vers le paiement</button><p>Wave, Orange Money, MTN, Moov ou carte bancaire.</p>')}</form></div></section>`;
 }
 
 function reference() {
@@ -188,7 +187,7 @@ function reference() {
 }
 
 function messageCommande(c) {
-  return [`Bonjour Koridjo Boutique, voici ma commande ${c.ref}.`, '', ...c.lignes.map(l => `${l.q} × ${l.nom}${l.detail ? ` (${l.detail})` : ''} : ${argent(l.prix * l.q)}`), '', `Livraison ${c.zone} : ${argent(c.livraison)}`, `Total${c.livraison === null ? ' hors livraison' : ''} : ${argent(c.total)}`, `Paiement : ${c.paiement}`, '', `${c.client.prenom} ${c.client.nom}`, c.client.telephone, `${c.client.quartier}, ${c.client.ville}`, c.client.indications].filter(x => x !== undefined && x !== null).join('\n').replace(/\u00a0/g, ' ').trim();
+  return [`Bonjour Koridjo Boutique, voici ma commande ${c.ref}.`, '', ...c.lignes.map(l => `${l.q} × ${l.nom}${l.detail ? ` (${l.detail})` : ''} : ${argent(l.prix * l.q)}`), '', `Livraison ${c.zone} : ${argent(c.livraison)}`, `Total${c.livraison === null ? ' hors livraison' : ''} : ${argent(c.total)}`, '', `${c.client.prenom} ${c.client.nom}`, c.client.telephone, `${c.client.quartier}, ${c.client.ville}`, c.client.indications].filter(x => x !== undefined && x !== null).join('\n').replace(/\u00a0/g, ' ').trim();
 }
 
 function valider(f) {
@@ -204,24 +203,81 @@ function valider(f) {
   if (!z) { err.textContent = 'Choisissez une zone de livraison.'; return; }
   const frais = fraisLivraison(z, l).montant;
   const c = {
-    ref: reference(), date: new Date().toISOString(), statut: 'Nouvelle', reglement: 'En attente',
+    ref: reference(), date: new Date().toISOString(), statut: 'Nouvelle', reglement: 'En attente', paiement: '',
     client: { prenom: d.prenom.trim(), nom: d.nom.trim(), telephone: d.telephone.trim(), email: d.email.trim(), ville: d.ville.trim(), quartier: d.quartier.trim(), indications: d.indications.trim() },
-    zone: z.nom, pays: z.groupe === 'Autres pays' ? z.nom : 'Côte d’Ivoire', paiement: d.paiement,
+    zone: z.nom, pays: z.groupe === 'Autres pays' ? z.nom : 'Côte d’Ivoire',
     lignes: l.map(x => ({ id: x.id, nom: x.p.court || x.p.nom, detail: detailChoix(x.choix), prix: prixDe(x.p, x.choix), cout: x.p.cout ?? null, q: x.q })),
     livraison: frais, total: sousTotal(l) + (frais || 0)
   };
   c.historique = [[c.date, 'Nouvelle']];
+  if (frais === null) { c.reglement = 'En attente'; c.paiement = 'À définir'; c.statut = 'À confirmer'; terminer(c); return; }
+  Coffre.ecrire('enCours', { c, empreinte: empreinte() });
+  location.hash = 'paiement';
+}
+
+const empreinte = () => JSON.stringify([Magasin.panier(), etat.zone]);
+
+function terminer(c) {
   Magasin.ajouterCommande(c);
   Magasin.sauverPanier([]);
   Coffre.ecrire('brouillon', {});
+  Coffre.ecrire('enCours', null);
   Coffre.ecrire('derniere', c.ref);
   location.hash = 'confirmation';
+}
+
+const etapes = n => `<ol class="fil" aria-label="Étapes de la commande">${['Livraison', 'Paiement', 'Confirmation'].map((x, i) => `<li${i + 1 === n ? ' aria-current="step"' : ''} class="${i + 1 <= n ? 'fait' : ''}">${x}</li>`).join('')}</ol>`;
+
+const AIDE_PAIEMENT = {
+  'Wave': 'L’application Wave s’ouvre, vous confirmez le montant.',
+  'Orange Money': 'Vous composez le #144*82# pour obtenir votre code de paiement.',
+  'MTN Mobile Money': 'Une demande arrive sur votre téléphone, vous la validez.',
+  'Moov Money': 'Une demande arrive sur votre téléphone, vous la validez.',
+  'Carte bancaire': 'Visa ou Mastercard, sur la page sécurisée du prestataire.'
+};
+
+function paiement() {
+  const e = Coffre.lire('enCours', null);
+  if (!e || e.empreinte !== empreinte()) return commande();
+  const c = e.c;
+  const moyen = etat.moyen || PAIEMENTS[0];
+  const carte = moyen === 'Carte bancaire';
+  return `<section class="bande premiere"><div class="large">${etapes(2)}<h1>Comment payer ?</h1><form id="payer" class="caisse" novalidate><div class="regler">
+    ${PAIEMENT_ESSAI ? '<p class="essai">Mode essai : aucun argent n’est prélevé. Le paiement réel s’active avec le compte marchand de la boutique.</p>' : ''}
+    <fieldset class="tuiles"><legend class="cache">Moyen de paiement</legend>${PAIEMENTS.map((m, i) => `<label class="tuile"><input type="radio" name="moyen" value="${esc(m)}"${m === moyen ? ' checked' : ''}><i class="pastille m${i}" aria-hidden="true"></i><span><b>${esc(m)}</b>${esc(AIDE_PAIEMENT[m])}</span></label>`).join('')}</fieldset>
+    <label class="champ" for="numeroPaiement"${carte ? ' hidden' : ''}>Numéro qui paie<input id="numeroPaiement" type="tel" inputmode="tel" autocomplete="tel" value="${esc(c.client.telephone)}"></label>
+    <p class="erreur" id="erreur" role="alert"></p></div>
+    <aside class="total"><h2>Commande ${esc(c.ref)}</h2><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div></dl><div class="somme"><span>À payer</span><span class="prix">${argent(c.total)}</span></div><button class="bouton" type="submit" id="boutonPayer">Payer ${argent(c.total)}</button><p>Livré à ${esc(c.client.prenom)} ${esc(c.client.nom)}, ${esc(c.client.quartier)}, ${esc(c.client.ville)}. <a class="lien" href="#commande">Modifier</a></p></aside></form>
+    <dialog id="attente" aria-labelledby="titreAttente"></dialog></div></section>`;
+}
+
+function lancerPaiement() {
+  const e = Coffre.lire('enCours', null);
+  const moyen = $('[name=moyen]:checked').value;
+  const numero = $('#numeroPaiement').value;
+  if (moyen !== 'Carte bancaire' && numero.replace(/\D/g, '').length < 8) { $('#erreur').textContent = 'Le numéro qui paie semble incomplet.'; $('#numeroPaiement').focus(); return; }
+  $('#erreur').textContent = '';
+  const d = $('#attente');
+  d.innerHTML = `<h2 id="titreAttente">${esc(moyen)}</h2><div class="prix">${argent(e.c.total)}</div><p>${esc(AIDE_PAIEMENT[moyen])}</p><p class="essai">Mode essai : ici s’ouvrira le vrai paiement. Choisissez la suite pour voir les deux cas.</p><button class="bouton" data-issue="oui">Simuler un paiement accepté</button><button class="bouton contour" data-issue="non">Simuler un paiement refusé</button>`;
+  d.showModal();
+}
+
+function issuePaiement(accepte) {
+  const e = Coffre.lire('enCours', null);
+  const moyen = $('[name=moyen]:checked').value;
+  $('#attente').close();
+  if (!accepte) { $('#erreur').textContent = `Le paiement ${moyen} n’est pas passé. Rien n’a été débité et votre panier est gardé. Réessayez ou choisissez un autre moyen.`; $('#erreur').scrollIntoView({ block: 'center' }); return; }
+  const c = { ...e.c, paiement: moyen, reglement: 'Payé', essai: true };
+  c.historique = [...c.historique, [new Date().toISOString(), `Paiement simulé, ${moyen}`]];
+  terminer(c);
 }
 
 function confirmation() {
   const c = Magasin.commandes().find(x => x.ref === Coffre.lire('derniere', ''));
   if (!c) return perdu();
-  return `<section class="bande premiere"><div class="large"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, il reste un geste.</h1><p>Votre commande est prête. Appuyez sur le bouton : le message part sur WhatsApp, puis la boutique confirme et organise la livraison.</p><a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(messageCommande(c))}">Envoyer la commande sur WhatsApp</a><button class="bouton contour" data-copie="${esc(messageCommande(c))}">Copier le message</button><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><p>Total${c.livraison === null ? ' hors livraison' : ''} : ${argent(c.total)}</p></div></div></section>`;
+  if (c.livraison === null) return `<section class="bande premiere"><div class="large"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, il manque le tarif de livraison.</h1><p>Envoyez votre demande : la boutique vous donne le tarif pour ${esc(c.zone)}, puis vous payez.</p><a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(messageCommande(c))}">Demander le tarif sur WhatsApp</a><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><p>Total hors livraison : ${argent(c.total)}</p></div></div></section>`;
+  return `<section class="bande premiere"><div class="large">${etapes(3)}<div class="recu"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, votre commande est payée.</h1><p>La boutique prépare votre colis et vous appelle au ${esc(c.client.telephone)} pour la livraison.</p>${c.essai ? '<p class="essai">Paiement simulé : aucun argent n’a été prélevé.</p>' : ''}<div class="actes"><a class="bouton" href="#suivi">Suivre ma commande</a><a class="bouton contour" href="#boutique">Retour à la boutique</a></div></div>
+    <aside class="total"><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>Payé avec</dt><dd>${esc(c.paiement)}</dd></div></dl><div class="somme"><span>Total</span><span class="prix">${argent(c.total)}</span></div></aside></div></div></section>`;
 }
 
 function suivi() {
@@ -281,7 +337,7 @@ function afficher(haut = true) {
     document.title = 'Koridjo Boutique';
   } else {
     if (h === 'boutique' && haut) etat.cat = '';
-    const pages = { accueil, panier, commande, confirmation, suivi, livraison, apropos };
+    const pages = { accueil, panier, commande, paiement, confirmation, suivi, livraison, apropos };
     html = pages[h] ? pages[h]() : ['boutique', 'promotions', 'nouveautes', 'arrivages'].includes(h) ? boutique(h) : perdu();
     document.title = 'Koridjo Boutique';
   }
@@ -316,6 +372,7 @@ document.addEventListener('click', async e => {
     $$('[data-option]').find(b => b.dataset.valeur === d.valeur)?.focus();
   }
   if ('plus' in d || 'moins' in d) { etat.quantite = Math.max(1, etat.quantite + ('plus' in d ? 1 : -1)); $('#qte').textContent = etat.quantite; }
+  if (d.issue) issuePaiement(d.issue === 'oui');
   if ('groupe' in d) { etat.groupe = d.groupe; dessinerDestinations(); majFrais(); $$('[data-groupe]').find(b => b.dataset.groupe === d.groupe)?.focus(); }
   if ('dest' in d) { etat.zone = d.dest; Coffre.ecrire('zone', d.dest); dessinerDestinations(); majFrais(); $(`[data-dest="${CSS.escape(d.dest)}"]`)?.focus(); }
   if ('vue' in d) { etat.vue = d.vue; $('#selection').innerHTML = ongletsAccueil(); $(`[data-vue="${d.vue}"]`).focus(); }
@@ -343,6 +400,7 @@ document.addEventListener('click', async e => {
 });
 
 document.addEventListener('change', e => {
+  if (e.target.name === 'moyen') { etat.moyen = e.target.value; $('#numeroPaiement').closest('label').hidden = etat.moyen === 'Carte bancaire'; $('#erreur').textContent = ''; }
   if (e.target.matches('[data-zone]')) {
     etat.zone = e.target.value;
     Coffre.ecrire('zone', etat.zone);
@@ -363,6 +421,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'cherche') { etat.q = $('#q').value; etat.cat = ''; etat.garde = true; location.hash === '#boutique' ? afficher() : location.hash = 'boutique'; }
   if (e.target.id === 'formulaire') valider(e.target);
+  if (e.target.id === 'payer') lancerPaiement();
   if (e.target.id === 'suivre') chercherCommande();
 });
 

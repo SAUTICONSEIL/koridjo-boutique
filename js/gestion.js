@@ -506,8 +506,8 @@ function chargerExemples() {
         lignes.push({ id: p.id, nom: p.court, detail: '', prix, cout: Math.round(prix * .58 / 50) * 50, q: hasard() < .16 ? 2 : 1 });
       }
       const s = j === 0 ? ['Nouvelle', 'Nouvelle', 'À confirmer', 'Confirmée', 'En préparation'][n - 1 - k] : j < 2 ? tirer([['Confirmée', 2], ['En préparation', 3], ['Prête à expédier', 2]]) : j < 5 ? tirer([['Prête à expédier', 1], ['En livraison', 4], ['Livrée', 3]]) : hasard() < .06 ? 'Annulée' : 'Livrée';
-      const moyen = tirer([['Wave', 40], ['Orange Money', 24], ['MTN Mobile Money', 13], ['Moov Money', 7], ['Carte bancaire', 6], ['Paiement à la livraison', 10]]);
-      const paye = s === 'Livrée' || (!['Nouvelle', 'À confirmer', 'Annulée'].includes(s) && moyen !== 'Paiement à la livraison');
+      const moyen = tirer([['Wave', 40], ['Orange Money', 24], ['MTN Mobile Money', 13], ['Moov Money', 7], ['Carte bancaire', 6]]);
+      const paye = s === 'Livrée' || (!['Nouvelle', 'À confirmer', 'Annulée'].includes(s));
       const t = lignes.reduce((x, l) => x + l.prix * l.q, 0);
       const etapes = s === 'Annulée' ? ['Nouvelle', 'Annulée'] : STATUTS.slice(0, STATUTS.indexOf(s) + 1);
       const { zone, ...client } = c;

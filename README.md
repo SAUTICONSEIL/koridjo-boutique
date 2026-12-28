@@ -18,4 +18,6 @@ Espace de gestion : http://localhost:5173/gestion.html
 | js/graphes.js | Graphiques |
 | css/base.css | Couleurs et typographies |
 
+Le paiement est en mode essai (`PAIEMENT_ESSAI` dans js/donnees.js) : aucun argent n'est prélevé. Le paiement réel demande le compte marchand de la boutique et un petit serveur, car les clés secrètes ne doivent jamais être dans le site.
+
 Les données sont gardées dans le navigateur. Pour la mise en ligne réelle, seul l'objet `Coffre` de js/magasin.js est à relier à une base partagée.

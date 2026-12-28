@@ -11,7 +11,9 @@ const CATEGORIES_DEPART = [
   { id: 'bienetre', nom: 'Bien être' }
 ];
 
-const PAIEMENTS = ['Wave', 'Orange Money', 'MTN Mobile Money', 'Moov Money', 'Carte bancaire', 'Paiement à la livraison'];
+const PAIEMENTS = ['Wave', 'Orange Money', 'MTN Mobile Money', 'Moov Money', 'Carte bancaire'];
+
+const PAIEMENT_ESSAI = true;
 
 const STATUTS = ['Nouvelle', 'À confirmer', 'Confirmée', 'En préparation', 'Prête à expédier', 'En livraison', 'Livrée', 'Annulée'];
 
