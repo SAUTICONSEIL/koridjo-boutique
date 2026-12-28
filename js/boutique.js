@@ -19,7 +19,7 @@ const prixDebut = p => (p.options || []).some(o => o.valeurs.some(v => v.prix)) 
 function selecteurZones(id) {
   const groupes = {};
   Magasin.zones().filter(z => z.actif !== false).forEach(z => (groupes[z.groupe] ||= []).push(z));
-  return `<label class="champ" for="${id}">Où livrer ?<select id="${id}" data-zone>${Object.entries(groupes).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(z => `<option value="${esc(z.id)}"${z.id === etat.zone ? ' selected' : ''}>${esc(z.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  return `<label class="champ" for="${id}">Où livrer ?<select id="${id}" data-zone>${Object.entries(groupes).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(z => `<option value="${esc(z.id)}"${z.id === etat.zone ? ' selected' : ''}>${drapeauTexte(z)}${esc(z.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
 }
 
 function article(p) {
@@ -77,8 +77,8 @@ function dessinerDestinations() {
   const z = zoneChoisie() || zones[0];
   const g = groupes.includes(etat.groupe) ? etat.groupe : z?.groupe;
   e.innerHTML = `<div class="segments" role="group" aria-label="Où livrer ?">${groupes.map(x => `<button data-groupe="${esc(x)}" aria-pressed="${x === g}">${esc(x).replace(' et environs', '<span> et environs</span>')}</button>`).join('')}</div>
-    <div class="villes" role="group" aria-label="Destination">${zones.filter(x => x.groupe === g).map(x => `<button data-dest="${esc(x.id)}" aria-pressed="${x.id === z?.id}">${esc(x.nom)}</button>`).join('')}</div>
-    <div class="bordereau" aria-live="polite"><div><span>Livraison</span><b>${esc(z?.nom || '')}</b></div><div class="prix" data-frais></div><p data-note></p></div>`;
+    <div class="villes" role="group" aria-label="Destination">${zones.filter(x => x.groupe === g).map(x => `<button data-dest="${esc(x.id)}" aria-pressed="${x.id === z?.id}"${x.ville ? ' class="aDrapeau"' : ''}>${x.ville ? `${drapeau(x)}<span>${esc(x.ville)}<small>${esc(x.pays)}</small></span>` : esc(x.nom)}</button>`).join('')}</div>
+    <div class="bordereau" aria-live="polite"><div><span>Livraison</span><b>${drapeau(z)}${esc(z?.nom || '')}</b></div><div class="prix" data-frais></div><p data-note></p></div>`;
 }
 
 function gestes() {
@@ -246,6 +246,7 @@ function commande() {
   const l = lignesPleines();
   if (!l.length) return panier();
   const b = Coffre.lire('brouillon', {});
+  b.ville ||= zoneChoisie()?.ville || '';
   const champ = (id, nom, extra = '', plein = '') => `<label class="champ ${plein}" for="${id}">${nom}<input id="${id}" name="${id}" value="${esc(b[id])}" ${extra}></label>`;
   return `<section class="bande premiere"><div class="large">${etapes(1)}<h1>Où livrer ?</h1><form id="formulaire" class="caisse" novalidate><div class="formulaire">
     ${champ('prenom', 'Prénom', 'required autocomplete="given-name"')}${champ('nom', 'Nom', 'required autocomplete="family-name"')}
@@ -284,7 +285,7 @@ function valider(f) {
   const c = {
     ref: reference(), date: new Date().toISOString(), statut: 'Nouvelle', reglement: 'En attente', paiement: '',
     client: { prenom: d.prenom.trim(), nom: d.nom.trim(), telephone: d.telephone.trim(), email: d.email.trim(), ville: d.ville.trim(), quartier: d.quartier.trim(), indications: d.indications.trim() },
-    zone: z.nom, pays: z.groupe === 'Autres pays' ? z.nom : 'Côte d’Ivoire',
+    zone: z.nom, pays: z.pays || (z.groupe === 'Autres pays' ? z.nom : 'Côte d’Ivoire'),
     lignes: l.map(x => ({ id: x.id, nom: x.p.court || x.p.nom, detail: detailChoix(x.choix), prix: prixDe(x.p, x.choix), cout: x.p.cout ?? null, q: x.q })),
     livraison: frais, total: sousTotal(l) + (frais || 0)
   };
@@ -372,7 +373,7 @@ function chercherCommande() {
 function livraison() {
   const g = {};
   Magasin.zones().filter(z => z.actif !== false).forEach(z => (g[z.groupe] ||= []).push(z));
-  return `<section class="bande premiere"><div class="large trajet"><div><h1>Livraison</h1><p>À Abidjan, dans toute la Côte d’Ivoire et en Afrique. Aucun frais n’est ajouté sans vous prévenir.</p></div>${calculateur()}</div></section><section class="bande" style="padding-top:0"><div class="large tarifs">${Object.entries(g).map(([n, l]) => `<div><h2>${esc(n)}</h2><dl>${l.map(z => `<div><dt>${esc(z.nom)}</dt><dd>${z.prix === null ? 'Sur demande' : argent(z.prix) + (z.parKg ? ' le kg' : '')}</dd></div>`).join('')}</dl></div>`).join('')}</div></section>`;
+  return `<section class="bande premiere"><div class="large trajet"><div><h1>Livraison</h1><p>À Abidjan, dans toute la Côte d’Ivoire et en Afrique. Aucun frais n’est ajouté sans vous prévenir.</p></div>${calculateur()}</div></section><section class="bande" style="padding-top:0"><div class="large tarifs">${Object.entries(g).map(([n, l]) => `<div><h2>${esc(n)}</h2><dl>${l.map(z => `<div><dt>${drapeau(z)}${esc(z.nom)}</dt><dd>${z.prix === null ? 'Sur demande' : argent(z.prix) + (z.parKg ? ' le kg' : '')}</dd></div>`).join('')}</dl></div>`).join('')}</div></section>`;
 }
 
 const apropos = () => `<section class="bande premiere"><div class="large apropos"><div class="image"><img src="img/colis.jpg" alt="Des colis Koridjo prêts à partir"></div><div><h1>Koridjo Boutique</h1><p>Née en Côte d’Ivoire il y a environ un an, la boutique choisit des objets pratiques, nouveaux et accessibles qui font gagner du temps à la maison.</p><p>Mini électroménager, petites machines, accessoires de cuisine et de ménage : chaque article a une tâche précise et la fait simplement.</p><p>Aujourd’hui la boutique livre aussi ses clients dans les pays voisins.</p><div class="actes" style="margin-top:26px"><a class="bouton" href="#boutique">Voir la boutique</a></div></div></div></section>`;
@@ -487,6 +488,8 @@ document.addEventListener('change', e => {
   if (e.target.dataset.filtre) { etat.f[e.target.dataset.filtre] = e.target.checked; majResultats(); }
   if (e.target.name === 'moyen') { etat.moyen = e.target.value; $('#numeroPaiement').closest('label').hidden = etat.moyen === 'Carte bancaire'; $('#erreur').textContent = ''; }
   if (e.target.matches('[data-zone]')) {
+    const v = $('#ville');
+    if (v && (!v.value.trim() || Magasin.zones().some(z => z.ville === v.value))) v.value = Magasin.zones().find(z => z.id === e.target.value)?.ville || '';
     etat.zone = e.target.value;
     Coffre.ecrire('zone', etat.zone);
     if (/panier|commande/.test(location.hash)) { const id = e.target.id; afficher(false); $('#' + id)?.focus(); } else majFrais();

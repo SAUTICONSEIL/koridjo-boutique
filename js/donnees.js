@@ -19,6 +19,19 @@ const PAIEMENT_ESSAI = true;
 
 const STATUTS = ['Nouvelle', 'À confirmer', 'Confirmée', 'En préparation', 'Prête à expédier', 'En livraison', 'Livrée', 'Annulée'];
 
+const DRAPEAUX = {
+  NE: ['Niger', '<path fill="#E05206" d="M0 0.00h30v6.67H0z"/><path fill="#fff" d="M0 6.67h30v6.67H0z"/><path fill="#0DB02B" d="M0 13.33h30v6.67H0z"/><circle cx="15" cy="10" r="2.7" fill="#E05206"/>'],
+  GA: ['Gabon', '<path fill="#009E60" d="M0 0.00h30v6.67H0z"/><path fill="#FCD116" d="M0 6.67h30v6.67H0z"/><path fill="#3A75C4" d="M0 13.33h30v6.67H0z"/>'],
+  BF: ['Burkina Faso', '<path fill="#EF2B2D" d="M0 0.00h30v10.00H0z"/><path fill="#009E49" d="M0 10.00h30v10.00H0z"/><path fill="#FCD116" d="M15.00 5.80 L17.47 13.40 L11.01 8.70 L18.99 8.70 L12.53 13.40 z"/>'],
+  ML: ['Mali', '<path fill="#14B53A" d="M0 0h10v20h-10z"/><path fill="#FCD116" d="M10 0h10v20h-10z"/><path fill="#CE1126" d="M20 0h10v20h-10z"/>'],
+  SN: ['Sénégal', '<path fill="#00853F" d="M0 0h10v20h-10z"/><path fill="#FDEF42" d="M10 0h10v20h-10z"/><path fill="#E31B23" d="M20 0h10v20h-10z"/><path fill="#00853F" d="M15.00 6.40 L17.12 12.91 L11.58 8.89 L18.42 8.89 L12.88 12.91 z"/>'],
+  TG: ['Togo', '<path fill="#006A4E" d="M0 0.00h30v4.00H0z"/><path fill="#FFCE00" d="M0 4.00h30v4.00H0z"/><path fill="#006A4E" d="M0 8.00h30v4.00H0z"/><path fill="#FFCE00" d="M0 12.00h30v4.00H0z"/><path fill="#006A4E" d="M0 16.00h30v4.00H0z"/><path fill="#D21034" d="M0 0h12v12H0z"/><path fill="#fff" d="M6.00 2.40 L8.23 9.27 L2.39 5.03 L9.61 5.03 L3.77 9.27 z"/>'],
+  GN: ['Guinée', '<path fill="#CE1126" d="M0 0h10v20h-10z"/><path fill="#FCD116" d="M10 0h10v20h-10z"/><path fill="#009460" d="M20 0h10v20h-10z"/>'],
+  BJ: ['Bénin', '<path fill="#008751" d="M0 0h12v20H0z"/><path fill="#FCD116" d="M12 0h18v10H12z"/><path fill="#E8112D" d="M12 10h18v10H12z"/>'],
+  CM: ['Cameroun', '<path fill="#007A5E" d="M0 0h10v20h-10z"/><path fill="#CE1126" d="M10 0h10v20h-10z"/><path fill="#FCD116" d="M20 0h10v20h-10z"/><path fill="#FCD116" d="M15.00 6.60 L17.00 12.75 L11.77 8.95 L18.23 8.95 L13.00 12.75 z"/>'],
+  CG: ['Congo', '<path fill="#FBDE4A" d="M0 0h30v20H0z"/><path fill="#009543" d="M0 0h20L0 20z"/><path fill="#DC241F" d="M30 0v20H10z"/>']
+};
+
 const ZONES_DEPART = [
   { id: 'abidjan', nom: 'Grand Abidjan', groupe: 'Abidjan et environs', prix: 1500 },
   { id: 'abidjanloin', nom: 'Grand Abidjan, zone éloignée', groupe: 'Abidjan et environs', prix: 2000 },
@@ -27,16 +40,16 @@ const ZONES_DEPART = [
   { id: 'gonzagueville', nom: 'Gonzagueville', groupe: 'Abidjan et environs', prix: 2000 },
   { id: 'bassam', nom: 'Grand Bassam', groupe: 'Abidjan et environs', prix: 3000 },
   { id: 'interieur', nom: 'Autres villes de Côte d’Ivoire', groupe: 'Côte d’Ivoire', prix: 3000 },
-  { id: 'mali', nom: 'Mali', groupe: 'Autres pays', prix: 7000 },
-  { id: 'niger', nom: 'Niger', groupe: 'Autres pays', prix: 7000 },
-  { id: 'benin', nom: 'Bénin', groupe: 'Autres pays', prix: 7000 },
-  { id: 'togo', nom: 'Togo', groupe: 'Autres pays', prix: 7000 },
-  { id: 'senegal', nom: 'Sénégal', groupe: 'Autres pays', prix: 7000 },
-  { id: 'guinee', nom: 'Guinée', groupe: 'Autres pays', prix: 10000 },
-  { id: 'gabon', nom: 'Gabon', groupe: 'Autres pays', prix: 3500, parKg: true },
-  { id: 'cameroun', nom: 'Cameroun', groupe: 'Autres pays', prix: 3500, parKg: true },
-  { id: 'burkina', nom: 'Burkina Faso', groupe: 'Autres pays', prix: null },
-  { id: 'congo', nom: 'Congo', groupe: 'Autres pays', prix: null }
+  { id: 'niger', nom: 'Niamey, Niger', ville: 'Niamey', pays: 'Niger', drapeau: 'NE', groupe: 'Autres pays', prix: 7000 },
+  { id: 'gabon', nom: 'Libreville, Gabon', ville: 'Libreville', pays: 'Gabon', drapeau: 'GA', groupe: 'Autres pays', prix: 3500, parKg: true },
+  { id: 'burkina', nom: 'Ouagadougou, Burkina Faso', ville: 'Ouagadougou', pays: 'Burkina Faso', drapeau: 'BF', groupe: 'Autres pays', prix: null },
+  { id: 'bobo', nom: 'Bobo Dioulasso, Burkina Faso', ville: 'Bobo Dioulasso', pays: 'Burkina Faso', drapeau: 'BF', groupe: 'Autres pays', prix: null },
+  { id: 'mali', nom: 'Bamako, Mali', ville: 'Bamako', pays: 'Mali', drapeau: 'ML', groupe: 'Autres pays', prix: 7000 },
+  { id: 'senegal', nom: 'Dakar, Sénégal', ville: 'Dakar', pays: 'Sénégal', drapeau: 'SN', groupe: 'Autres pays', prix: 7000 },
+  { id: 'togo', nom: 'Lomé, Togo', ville: 'Lomé', pays: 'Togo', drapeau: 'TG', groupe: 'Autres pays', prix: 7000 },
+  { id: 'guinee', nom: 'Conakry, Guinée', ville: 'Conakry', pays: 'Guinée', drapeau: 'GN', groupe: 'Autres pays', prix: 10000 },
+  { id: 'benin', nom: 'Cotonou, Bénin', ville: 'Cotonou', pays: 'Bénin', drapeau: 'BJ', groupe: 'Autres pays', prix: 7000 },
+  { id: 'cameroun', nom: 'Douala, Cameroun', ville: 'Douala', pays: 'Cameroun', drapeau: 'CM', groupe: 'Autres pays', prix: 3500, parKg: true }
 ];
 
 const PRODUITS_DEPART = [

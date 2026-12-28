@@ -298,7 +298,7 @@ function vueProduits() {
 
 function vueLivraison() {
   return `<div class="haut"><div><h1>Livraison</h1><p>Un tarif changé ici s’applique aussitôt dans la boutique. Un tarif vide affiche « À confirmer ».</p></div><button class="bouton" data-zoneplus>Ajouter une destination</button></div>
-  <section class="carte verre"><div class="tableau">${Magasin.zones().map(z => `<div class="rang zone"><b>${esc(z.nom)}</b><label>Tarif<input class="court" type="number" min="0" data-tarif="${esc(z.id)}" value="${z.prix ?? ''}"></label><label class="bascule"><input type="checkbox" data-kilo="${esc(z.id)}"${z.parKg ? ' checked' : ''}>Par kilo</label><label class="bascule"><input type="checkbox" data-actif="${esc(z.id)}"${z.actif === false ? '' : ' checked'}>Ouverte</label><span>${esc(z.groupe)}</span></div>`).join('')}</div></section>`;
+  <section class="carte verre"><div class="tableau">${Magasin.zones().map(z => `<div class="rang zone"><b>${drapeau(z)}${esc(z.nom)}</b><label>Tarif<input class="court" type="number" min="0" data-tarif="${esc(z.id)}" value="${z.prix ?? ''}"></label><label class="bascule"><input type="checkbox" data-kilo="${esc(z.id)}"${z.parKg ? ' checked' : ''}>Par kilo</label><label class="bascule"><input type="checkbox" data-actif="${esc(z.id)}"${z.actif === false ? '' : ' checked'}>Ouverte</label><span>${esc(z.groupe)}</span></div>`).join('')}</div></section>`;
 }
 
 function afficher() {
@@ -460,7 +460,7 @@ function feuilleRayons() {
 
 function feuilleZone() {
   const groupes = [...new Set(Magasin.zones().map(z => z.groupe))];
-  ouvrir(`<header><h2>Nouvelle destination</h2><button class="bouton contour" data-fermer>Fermer</button></header><form id="zone" class="grille">${champ('zNom', 'Ville ou pays', '', 'required')}${champ('zPrix', 'Tarif en FCFA', '', 'type="number" min="0"')}<label class="champ plein" for="zGroupe">Groupe<select id="zGroupe">${groupes.map(g => `<option>${esc(g)}</option>`).join('')}</select></label><button class="bouton plein">Ajouter la destination</button></form>`);
+  ouvrir(`<header><h2>Nouvelle destination</h2><button class="bouton contour" data-fermer>Fermer</button></header><form id="zone" class="grille">${champ('zNom', 'Ville ou pays', '', 'required')}${champ('zPrix', 'Tarif en FCFA', '', 'type="number" min="0"')}<label class="champ plein" for="zGroupe">Groupe<select id="zGroupe">${groupes.map(g => `<option>${esc(g)}</option>`).join('')}</select></label><label class="champ plein" for="zPays">Pays<select id="zPays"><option value="">Côte d’Ivoire ou autre</option>${Object.entries(DRAPEAUX).map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label><button class="bouton plein">Ajouter la destination</button></form>`);
 }
 
 function modifierZone(id, f) {
@@ -606,7 +606,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'produit') enregistrerProduit();
   if (e.target.id === 'rayon') { const n = $('#rNom').value.trim(); if (n) { Magasin.sauverCategories([...Magasin.categories(), { id: 'r' + Date.now(), nom: n }]); feuilleRayons(); annoncer('Rayon ajouté.'); } }
-  if (e.target.id === 'zone') { const v = $('#zPrix').value; Magasin.sauverZones([...Magasin.zones(), { id: 'z' + Date.now(), nom: $('#zNom').value.trim(), groupe: $('#zGroupe').value, prix: v === '' ? null : +v }]); fenetre.close(); afficher(); annoncer('Destination ajoutée.'); }
+  if (e.target.id === 'zone') { const v = $('#zPrix').value; Magasin.sauverZones([...Magasin.zones(), (k => { const ville = $('#zNom').value.trim(); return { id: 'z' + Date.now(), nom: k ? `${ville}, ${DRAPEAUX[k][0]}` : ville, ...(k && { ville, pays: DRAPEAUX[k][0], drapeau: k }), groupe: k ? 'Autres pays' : $('#zGroupe').value, prix: v === '' ? null : +v }; })($('#zPays').value)]); fenetre.close(); afficher(); annoncer('Destination ajoutée.'); }
 });
 
 canal?.addEventListener('message', e => { if (e.data.type === 'commande') nouvelleCommande(e.data.ref); });

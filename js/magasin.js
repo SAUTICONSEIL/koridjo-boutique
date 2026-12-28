@@ -35,7 +35,16 @@ const Magasin = {
     return l.some(c => ANCIENS_RAYONS[c.id]) ? [...CATEGORIES_DEPART, ...l.filter(c => !ANCIENS_RAYONS[c.id] && !CATEGORIES_DEPART.some(d => d.id === c.id))] : l;
   },
   sauverCategories: l => Coffre.ecrire('categories', l),
-  zones: () => Coffre.lire('zones', ZONES_DEPART),
+  zones: () => {
+    const l = Coffre.lire('zones', ZONES_DEPART);
+    const ancien = l.some(z => z.id === 'burkina' && !z.ville);
+    const neuves = l.filter(z => !(ancien && z.id === 'congo' && z.prix === null)).map(z => {
+      const d = ZONES_DEPART.find(x => x.id === z.id);
+      return d?.ville && !z.ville ? { ...z, nom: d.nom, ville: d.ville, pays: d.pays, drapeau: d.drapeau } : z;
+    });
+    if (ancien) neuves.splice(neuves.findIndex(z => z.id === 'burkina') + 1, 0, { ...ZONES_DEPART.find(z => z.id === 'bobo') });
+    return neuves;
+  },
   sauverZones: l => Coffre.ecrire('zones', l),
   commandes: () => Coffre.lire('commandes', []),
   sauverCommandes: l => Coffre.ecrire('commandes', l),
@@ -101,6 +110,9 @@ function poidsDe(p, choix = {}) {
   }
   return w ?? null;
 }
+
+const drapeau = z => DRAPEAUX[z?.drapeau] ? `<svg class="pavillon" viewBox="0 0 30 20" aria-hidden="true">${DRAPEAUX[z.drapeau][1]}</svg>` : '';
+const drapeauTexte = z => z.drapeau ? String.fromCodePoint(...[...z.drapeau].map(c => 127397 + c.charCodeAt())) + ' ' : '';
 
 function fraisLivraison(zone, lignes) {
   if (!zone) return { montant: null, note: '' };
