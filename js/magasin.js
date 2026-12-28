@@ -23,13 +23,17 @@ const Coffre = {
 const canal = 'BroadcastChannel' in window ? new BroadcastChannel('koridjo') : null;
 
 const Magasin = {
-  produits: () => Coffre.lire('produits', PRODUITS_DEPART).map(p => {
-    const d = p.dessin && !p.images?.length && PRODUITS_DEPART.find(x => x.id === p.id);
+  produits: () => Coffre.lire('produits', PRODUITS_DEPART).map(x => {
+    const p = ANCIENS_RAYONS[x.categorie] ? { ...x, categorie: ANCIENS_RAYONS[x.categorie] } : x;
+    const d = p.dessin && !p.images?.length && PRODUITS_DEPART.find(y => y.id === p.id);
     return d ? { ...p, images: d.images, combinaisons: d.combinaisons, options: d.options, rendu: true } : p;
   }),
   produit: id => Magasin.produits().find(p => p.id === id),
   sauverProduits: l => Coffre.ecrire('produits', l),
-  categories: () => Coffre.lire('categories', CATEGORIES_DEPART),
+  categories: () => {
+    const l = Coffre.lire('categories', CATEGORIES_DEPART);
+    return l.some(c => ANCIENS_RAYONS[c.id]) ? [...CATEGORIES_DEPART, ...l.filter(c => !ANCIENS_RAYONS[c.id] && !CATEGORIES_DEPART.some(d => d.id === c.id))] : l;
+  },
   sauverCategories: l => Coffre.ecrire('categories', l),
   zones: () => Coffre.lire('zones', ZONES_DEPART),
   sauverZones: l => Coffre.ecrire('zones', l),

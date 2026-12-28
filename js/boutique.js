@@ -1,5 +1,6 @@
 const vue = $('#vue');
-const etat = { cat: '', tri: 'choix', q: '', zone: Coffre.lire('zone', 'abidjan'), choix: {}, image: 0, quantite: 1 };
+const FILTRES_VIDES = { min: null, max: null, promo: false, neuf: false, stock: false, teinte: '' };
+const etat = { f: { ...FILTRES_VIDES }, liste: null, cat: '', tri: 'choix', q: '', zone: Coffre.lire('zone', 'abidjan'), choix: {}, image: 0, quantite: 1 };
 
 function annoncer(t) {
   const a = $('#annonce');
@@ -30,7 +31,7 @@ function article(p) {
 
 const REPERES = [['machine', 16.3, 51.6, 77, 64.9], ['balai', 10.2, 64.5], ['presse', 33.7, 83.2, 58, 85.5], ['sechoir', 83, 52.8], ['organisateur', 90.3, 56.3]];
 
-const LIEUX = { buanderie: 'img/machine-piece.jpg', cuisine: 'img/presse2.jpg', menage: 'img/balai.jpg', rangement: 'img/orga3beige.jpg', bienetre: 'img/ceinture-chambre.jpg' };
+const LIEUX = { electro: 'img/machine-piece.jpg', entretien: 'img/balai.jpg', maison: 'img/orga3beige.jpg', bienetre: 'img/ceinture-chambre.jpg' };
 
 function rayons() {
   const l = visibles();
@@ -96,13 +97,54 @@ function majFrais() {
   $$('[data-note]').forEach(e => { e.textContent = f.note; });
 }
 
+const prixPossibles = p => {
+  const o = (p.options || []).find(x => x.valeurs.some(v => v.prix));
+  return o ? o.valeurs.map(v => prixDe(p, { [o.nom]: v.v })) : [prixDe(p)];
+};
+const teintesDe = p => (p.options || []).filter(o => o.nom === 'Couleur').flatMap(o => o.valeurs);
+const dansMode = (p, mode) => mode === 'arrivages' ? !enVente(p) : mode === 'promotions' ? !!p.promo : mode === 'nouveautes' ? !!p.nouveau : true;
+
+function bornes(mode) {
+  const l = visibles().filter(p => dansMode(p, mode)).flatMap(prixPossibles).filter(n => n > 0);
+  return l.length ? [Math.floor(Math.min(...l) / 500) * 500, Math.ceil(Math.max(...l) / 500) * 500] : [0, 0];
+}
+
+function passeFiltres(p, sauf = '') {
+  const f = etat.f;
+  if (sauf !== 'cat' && etat.cat && p.categorie !== etat.cat) return false;
+  if (!prixPossibles(p).some(n => (f.min === null || n >= f.min) && (f.max === null || n <= f.max))) return false;
+  if (f.promo && !p.promo) return false;
+  if (f.neuf && !p.nouveau) return false;
+  if (f.stock && (!enVente(p) || rupture(p))) return false;
+  return !f.teinte || teintesDe(p).some(v => v.v === f.teinte);
+}
+
+const nombreFiltres = () => { const f = etat.f; return (f.min !== null || f.max !== null ? 1 : 0) + [f.promo, f.neuf, f.stock, f.teinte].filter(Boolean).length; };
+
+function filtres(mode, base, cats) {
+  const f = etat.f;
+  const [bas, haut] = bornes(mode);
+  const couleurs = [...new Map(base.flatMap(teintesDe).filter(v => v.teinte).map(v => [v.v, v])).values()];
+  const offres = [['promo', 'En promotion', p => p.promo], ['neuf', 'Nouveautés', p => p.nouveau], ['stock', 'Disponible tout de suite', p => enVente(p) && !rupture(p)]].filter(([c, , t]) => !(c === 'promo' && mode === 'promotions') && !(c === 'neuf' && mode === 'nouveautes') && base.some(t));
+  return `<aside class="filtres" id="filtres" aria-label="Filtres">
+    <div class="groupeRayons"><h2>Rayons</h2><button data-cat="" aria-pressed="${!etat.cat}"><span>Tout</span><b data-compte=""></b></button>${cats.map(c => `<button data-cat="${esc(c.id)}" aria-pressed="${etat.cat === c.id}"><span>${esc(c.nom)}</span><b data-compte="${esc(c.id)}"></b></button>`).join('')}</div>
+    ${haut > bas ? `<div role="group" aria-label="Prix"><h2>Prix</h2><div class="glissiere"><i></i><input type="range" id="prixMin" aria-label="Prix minimum" min="${bas}" max="${haut}" step="500" value="${f.min ?? bas}"><input type="range" id="prixMax" aria-label="Prix maximum" min="${bas}" max="${haut}" step="500" value="${f.max ?? haut}"></div><p class="fourchette"><span id="lireMin"></span><span id="lireMax"></span></p></div>` : ''}
+    ${offres.length ? `<div role="group" aria-label="Offres"><h2>Offres</h2>${offres.map(([c, n]) => `<label class="coche"><input type="checkbox" data-filtre="${c}"${f[c] ? ' checked' : ''}>${n}</label>`).join('')}</div>` : ''}
+    ${couleurs.length ? `<div role="group" aria-label="Couleur"><h2>Couleur</h2><div class="teintes">${couleurs.map(v => `<button data-teinte="${esc(v.v)}" aria-pressed="${f.teinte === v.v}"><i style="background:${esc(v.teinte)}"></i>${esc(v.v)}</button>`).join('')}</div></div>` : ''}
+    <button class="bouton voirResultats" data-replier></button></aside>`;
+}
+
 function boutique(mode) {
   const titres = { promotions: 'Promotions', nouveautes: 'Nouveautés', arrivages: 'Prochains arrivages' };
-  const cats = Magasin.categories();
+  if (mode === 'arrivages') return `<section class="bande premiere"><div class="large"><h1>${titres[mode]}</h1><p style="margin:22px 0 44px">Ces articles sont en cours d’acheminement. Ouvrez une fiche pour demander à être prévenu.</p><div id="resultats" data-mode="${mode}"></div></div></section>`;
+  const base = visibles().filter(p => dansMode(p, mode));
+  const cats = Magasin.categories().filter(c => base.some(p => p.categorie === c.id));
   return `<section class="bande premiere"><div class="large"><h1>${titres[mode] || 'La boutique'}</h1>
-    ${mode === 'arrivages' ? '<p style="margin:22px 0 44px">Ces articles sont en cours d’acheminement. Ouvrez une fiche pour demander à être prévenu.</p>' : `<div class="outils"><div class="onglets" role="group" aria-label="Rayons"><button data-cat="" aria-pressed="${!etat.cat}">Tout</button>${cats.map(c => `<button data-cat="${esc(c.id)}" aria-pressed="${etat.cat === c.id}">${esc(c.nom)}</button>`).join('')}</div>
-    <label class="champ" for="tri">Trier<select id="tri">${[['choix', 'Notre sélection'], ['bas', 'Prix croissant'], ['haut', 'Prix décroissant']].map(([v, t]) => `<option value="${v}"${etat.tri === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`}
-    <div id="resultats" data-mode="${mode}"></div></div></section>`;
+    <div class="onglets rayonsMobile" role="group" aria-label="Rayons"><button data-cat="" aria-pressed="${!etat.cat}">Tout</button>${cats.map(c => `<button data-cat="${esc(c.id)}" aria-pressed="${etat.cat === c.id}">${esc(c.nom)}</button>`).join('')}</div>
+    <div class="magasin">${filtres(mode, base, cats)}<div>
+      <div class="barreListe"><button class="ouvreFiltres" data-replier aria-expanded="false" aria-controls="filtres">Filtrer<b id="nbFiltres" hidden></b></button><p id="combien" role="status"></p><label class="tri" for="tri"><span>Trier par</span><select id="tri">${[['choix', 'Notre sélection'], ['bas', 'Prix croissant'], ['haut', 'Prix décroissant'], ['neuf', 'Nouveautés d’abord']].map(([v, t]) => `<option value="${v}"${etat.tri === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <div class="actifs" id="actifs"></div>
+      <div id="resultats" data-mode="${mode}"></div></div></div></div></section>`;
 }
 
 function majResultats() {
@@ -110,17 +152,54 @@ function majResultats() {
   if (!z) return;
   const mode = z.dataset.mode;
   const mots = sansAccent(etat.q).split(/\s+/).filter(Boolean);
-  let l = visibles().filter(p => {
-    if (mode === 'arrivages') return !enVente(p);
-    if (mode === 'promotions' && !p.promo) return false;
-    if (mode === 'nouveautes' && !p.nouveau) return false;
-    if (etat.cat && p.categorie !== etat.cat) return false;
+  const base = visibles().filter(p => {
+    if (!dansMode(p, mode)) return false;
     const t = sansAccent([p.nom, p.court, p.accroche, p.description, Magasin.categories().find(c => c.id === p.categorie)?.nom].join(' '));
     return mots.every(m => t.includes(m));
   });
+  if (mode === 'arrivages') {
+    z.innerHTML = base.length ? grille(base) : '<div class="vide"><h2>Pas d’arrivage annoncé</h2><p>Revenez à la boutique pour voir tous les articles.</p><button class="bouton" data-tout>Voir tous les articles</button></div>';
+    return;
+  }
+  const l = base.filter(p => passeFiltres(p));
   if (etat.tri === 'bas') l.sort((a, b) => prixDe(a) - prixDe(b));
   if (etat.tri === 'haut') l.sort((a, b) => prixDe(b) - prixDe(a));
-  z.innerHTML = l.length ? grille(l) : `<div class="vide"><h2>${mode === 'arrivages' ? 'Pas d’arrivage annoncé' : 'Aucun article trouvé'}</h2><p>${etat.q ? `Rien ne correspond à « ${esc(etat.q)} ». Essayez un autre mot, ou demandez à la boutique.` : 'Revenez à la boutique pour voir tous les articles.'}</p><button class="bouton" data-tout>Voir tous les articles</button></div>`;
+  if (etat.tri === 'neuf') l.sort((a, b) => !!b.nouveau - !!a.nouveau);
+  const f = etat.f;
+  const n = nombreFiltres();
+  const mot = `${l.length} article${l.length > 1 ? 's' : ''}`;
+  const [bas, haut] = bornes(mode);
+  const min = f.min ?? bas, max = f.max ?? haut;
+  const sansCat = base.filter(p => passeFiltres(p, 'cat'));
+  $$('[data-compte]').forEach(b => { b.textContent = sansCat.filter(p => !b.dataset.compte || p.categorie === b.dataset.compte).length; });
+  if ($('#prixMin')) {
+    $('#lireMin').textContent = argent(min);
+    $('#lireMax').textContent = argent(max);
+    const part = v => (v - bas) / (haut - bas) * 100;
+    $('.glissiere').style.cssText = `--a:${part(min)}%;--b:${100 - part(max)}%`;
+    $('#prixMin').style.zIndex = min >= (bas + haut) / 2 ? 3 : 2;
+  }
+  $('#combien').textContent = mot;
+  $('.voirResultats').textContent = l.length ? `Voir ${mot}` : 'Aucun article';
+  $('#nbFiltres').hidden = !n;
+  $('#nbFiltres').textContent = n;
+  const jetons = [
+    f.min !== null || f.max !== null ? ['prix', `${argent(min)} à ${argent(max)}`] : null,
+    f.promo && ['promo', 'En promotion'], f.neuf && ['neuf', 'Nouveautés'], f.stock && ['stock', 'Disponible tout de suite'], f.teinte && ['teinte', f.teinte]
+  ].filter(Boolean);
+  $('#actifs').innerHTML = jetons.map(([c, t]) => `<button data-oter="${c}" aria-label="Retirer le filtre ${esc(t)}">${esc(t)}<span aria-hidden="true">×</span></button>`).join('') + (jetons.length ? '<button class="lien" data-oter="tous">Tout effacer</button>' : '');
+  z.innerHTML = l.length ? grille(l) : `<div class="vide"><h2>Aucun article trouvé</h2><p>${etat.q ? `Rien ne correspond à « ${esc(etat.q)} ». Essayez un autre mot, ou demandez à la boutique.` : n ? 'Aucun article ne réunit tous ces filtres. Retirez en un ou élargissez le prix.' : 'Revenez à la boutique pour voir tous les articles.'}</p>${n ? '<button class="bouton" data-oter="tous">Effacer les filtres</button>' : '<button class="bouton" data-tout>Voir tous les articles</button>'}</div>`;
+}
+
+function oterFiltre(c) {
+  if (c === 'tous') etat.f = { ...FILTRES_VIDES };
+  else if (c === 'prix') etat.f.min = etat.f.max = null;
+  else etat.f[c] = FILTRES_VIDES[c];
+  const [bas, haut] = bornes($('#resultats').dataset.mode);
+  if ($('#prixMin')) { $('#prixMin').value = etat.f.min ?? bas; $('#prixMax').value = etat.f.max ?? haut; }
+  $$('[data-filtre]').forEach(i => { i.checked = etat.f[i.dataset.filtre]; });
+  $$('[data-teinte]').forEach(b => b.setAttribute('aria-pressed', b.dataset.teinte === etat.f.teinte));
+  majResultats();
 }
 
 function fiche(p) {
@@ -226,7 +305,7 @@ function terminer(c) {
   location.hash = 'confirmation';
 }
 
-const etapes = n => `<ol class="fil" aria-label="Étapes de la commande">${['Livraison', 'Paiement', 'Confirmation'].map((x, i) => `<li${i + 1 === n ? ' aria-current="step"' : ''} class="${i + 1 <= n ? 'fait' : ''}">${x}</li>`).join('')}</ol>`;
+const etapes = n => `<ol class="avancee" aria-label="Étapes de la commande">${['Livraison', 'Paiement', 'Confirmation'].map((x, i) => `<li${i + 1 === n ? ' aria-current="step"' : ''} class="${i + 1 <= n ? 'fait' : ''}">${x}</li>`).join('')}</ol>`;
 
 const AIDE_PAIEMENT = {
   'Wave': 'L’application Wave s’ouvre, vous confirmez le montant.',
@@ -325,6 +404,10 @@ function afficher(haut = true) {
     document.body.insertAdjacentHTML('beforeend', '<iframe class="cadreGestion" src="gestion.html" title="Espace de gestion Koridjo"></iframe>');
     return;
   }
+  const estListe = ['boutique', 'promotions', 'nouveautes'].includes(h) || h.startsWith('rayon-');
+  if (estListe && etat.liste !== h) { etat.f = { ...FILTRES_VIDES }; etat.cat = h.startsWith('rayon-') ? h.slice(6) : ''; }
+  if (estListe) etat.liste = h;
+  if (h === 'accueil') etat.liste = null;
   let html;
   if (h.startsWith('produit-')) {
     const p = Magasin.produit(h.slice(8));
@@ -332,11 +415,9 @@ function afficher(haut = true) {
     html = fiche(p);
     document.title = (p?.court || p?.nom || 'Article') + ', Koridjo Boutique';
   } else if (h.startsWith('rayon-')) {
-    etat.cat = h.slice(6);
     html = boutique('boutique');
     document.title = 'Koridjo Boutique';
   } else {
-    if (h === 'boutique' && haut) etat.cat = '';
     const pages = { accueil, panier, commande, paiement, confirmation, suivi, livraison, apropos };
     html = pages[h] ? pages[h]() : ['boutique', 'promotions', 'nouveautes', 'arrivages'].includes(h) ? boutique(h) : perdu();
     document.title = 'Koridjo Boutique';
@@ -355,8 +436,11 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button');
   if (!t) return;
   const d = t.dataset;
-  if ('cat' in d) { etat.cat = d.cat; $$('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b === t)); majResultats(); }
-  if ('tout' in d) { etat.cat = ''; etat.q = ''; $('#q').value = ''; location.hash === '#boutique' ? afficher() : location.hash = 'boutique'; }
+  if ('cat' in d) { etat.cat = d.cat; $$('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === d.cat)); majResultats(); }
+  if ('oter' in d) oterFiltre(d.oter);
+  if ('teinte' in d) { etat.f.teinte = etat.f.teinte === d.teinte ? '' : d.teinte; $$('[data-teinte]').forEach(b => b.setAttribute('aria-pressed', b.dataset.teinte === etat.f.teinte)); majResultats(); }
+  if ('replier' in d) { const o = $('#filtres').classList.toggle('ouvert'); $('.ouvreFiltres').setAttribute('aria-expanded', o); if (!o) $('.barreListe').scrollIntoView({ block: 'start' }); }
+  if ('tout' in d) { etat.cat = ''; etat.f = { ...FILTRES_VIDES }; etat.q = ''; $('#q').value = ''; location.hash === '#boutique' ? afficher() : location.hash = 'boutique'; }
   if ('image' in d) { etat.image = +d.image; afficher(false); }
   if ('video' in d) {
     const p = Magasin.produit(location.hash.slice(9));
@@ -400,6 +484,7 @@ document.addEventListener('click', async e => {
 });
 
 document.addEventListener('change', e => {
+  if (e.target.dataset.filtre) { etat.f[e.target.dataset.filtre] = e.target.checked; majResultats(); }
   if (e.target.name === 'moyen') { etat.moyen = e.target.value; $('#numeroPaiement').closest('label').hidden = etat.moyen === 'Carte bancaire'; $('#erreur').textContent = ''; }
   if (e.target.matches('[data-zone]')) {
     etat.zone = e.target.value;
@@ -410,6 +495,13 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'prixMin' || e.target.id === 'prixMax') {
+    const a = $('#prixMin'), b = $('#prixMax');
+    if (+a.value > +b.value) e.target === a ? a.value = b.value : b.value = a.value;
+    etat.f.min = a.value === a.min ? null : +a.value;
+    etat.f.max = b.value === b.max ? null : +b.value;
+    majResultats();
+  }
   if (e.target.closest('#formulaire') && e.target.name) Coffre.ecrire('brouillon', Object.fromEntries(new FormData($('#formulaire'))));
   if (e.target.id === 'q') { suggestions(); }
 });

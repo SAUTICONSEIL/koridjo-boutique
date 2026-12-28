@@ -4,12 +4,14 @@ const CONTACT = {
 };
 
 const CATEGORIES_DEPART = [
-  { id: 'buanderie', nom: 'Buanderie' },
-  { id: 'cuisine', nom: 'Cuisine' },
-  { id: 'menage', nom: 'Ménage' },
-  { id: 'rangement', nom: 'Rangement' },
-  { id: 'bienetre', nom: 'Bien être' }
+  { id: 'electro', nom: 'Électroménager et cuisine' },
+  { id: 'entretien', nom: 'Entretien et nettoyage' },
+  { id: 'maison', nom: 'Maison, déco et rangement' },
+  { id: 'enfants', nom: 'Enfants et jeux' },
+  { id: 'bienetre', nom: 'Bien être et idées cadeaux' }
 ];
+
+const ANCIENS_RAYONS = { buanderie: 'electro', cuisine: 'electro', menage: 'entretien', rangement: 'maison' };
 
 const PAIEMENTS = ['Wave', 'Orange Money', 'MTN Mobile Money', 'Moov Money', 'Carte bancaire'];
 
@@ -39,7 +41,7 @@ const ZONES_DEPART = [
 
 const PRODUITS_DEPART = [
   {
-    id: 'machine', nom: 'Mini machine à laver pliable 8 L', court: 'Mini machine à laver', categorie: 'buanderie', prix: 15000, promo: null, poids: 1.2,
+    id: 'machine', nom: 'Mini machine à laver pliable 8 L', court: 'Mini machine à laver', categorie: 'electro', prix: 15000, promo: null, poids: 1.2,
     accroche: 'Elle lave, elle essore, puis elle se replie.',
     description: 'Compacte et pliable, cette mini laveuse prend en charge vos petites lessives. Le cycle d’essorage retire l’excès d’eau : plus besoin de tordre le linge à la main, et il sèche plus vite à l’air libre.',
     points: ['Cuve de 8 L pour le petit linge du quotidien', 'Trois programmes : rapide, standard, intensif', 'Lavage en douceur, inspiré du lavage à la main', 'Vidange simple par le tuyau intégré', 'Se replie pour les appartements, les dortoirs et les voyages'],
@@ -50,7 +52,7 @@ const PRODUITS_DEPART = [
     nouveau: true
   },
   {
-    id: 'balai', nom: 'Balai serpillère 2 en 1 à essorage automatique', court: 'Balai serpillère', categorie: 'menage', prix: 3500, promo: 2500, poids: null,
+    id: 'balai', nom: 'Balai serpillère 2 en 1 à essorage automatique', court: 'Balai serpillère', categorie: 'entretien', prix: 3500, promo: 2500, poids: null,
     accroche: 'Des sols propres, les mains au sec.',
     description: 'Il ramasse la poussière à sec et nettoie à l’eau. Son système d’essorage retire l’eau de la tête sans que vous touchiez la serpillère. La tête tourne à 360° pour aller dans les coins et sous les meubles.',
     points: ['Nettoyage à sec et lavage humide', 'Essorage sans contact avec la serpillère', 'Rotation à 360° autour des meubles', 'Microfibre qui retient poussière et cheveux', 'Se range suspendu ou posé au sol'],
@@ -59,7 +61,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/balai.jpg', 'img/balai2.jpg'], rendu: true
   },
   {
-    id: 'presse', nom: 'Presse agrumes manuel à levier en inox', court: 'Presse agrumes', categorie: 'cuisine', prix: 3500, promo: null, poids: 0.2,
+    id: 'presse', nom: 'Presse agrumes manuel à levier en inox', court: 'Presse agrumes', categorie: 'electro', prix: 3500, promo: null, poids: 0.2,
     accroche: 'Du jus frais en quelques secondes, sans électricité.',
     description: 'Coupez le fruit en deux, posez la moitié dans la coupe, puis appuyez sur le levier. Compact et robuste, il trouve sa place dans la cuisine, au bureau ou en camping.',
     points: ['Un levier qui réduit l’effort', 'Acier inoxydable de qualité alimentaire', 'Se rince sous l’eau courante', 'Facile à ranger et à emporter'],
@@ -68,7 +70,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/presse.jpg', 'img/presse2.jpg'], rendu: true
   },
   {
-    id: 'organisateur', nom: 'Organisateur de placard suspendu', court: 'Organisateur de placard', categorie: 'rangement', prix: 2000, promo: null, poids: 0.32,
+    id: 'organisateur', nom: 'Organisateur de placard suspendu', court: 'Organisateur de placard', categorie: 'maison', prix: 2000, promo: null, poids: 0.32,
     accroche: 'Le placard en ordre, la semaine prête.',
     description: 'Il s’accroche à votre tringle grâce à son attache autoagrippante. Tee shirts, pantalons pliés, casquettes et sacs trouvent chacun leur étage. Replié, il se range facilement.',
     points: ['Trois, quatre ou cinq étages', 'Attache autoagrippante sur la tringle', 'Se replie quand il ne sert pas'],
@@ -92,7 +94,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/ceinture-chambre.jpg', 'img/ceinture-face.jpg', 'img/ceinture-format.jpg', 'img/ceinture-tissu.jpg', 'img/ceinture-contenu.jpg']
   },
   {
-    id: 'sechoir', nom: 'Mini séchoir à linge portable et pliable', court: 'Mini séchoir à linge', categorie: 'buanderie', prix: 10000, promo: null, poids: 0.23,
+    id: 'sechoir', nom: 'Mini séchoir à linge portable et pliable', court: 'Mini séchoir à linge', categorie: 'electro', prix: 10000, promo: null, poids: 0.23,
     accroche: 'Un coup de pouce pour sécher le petit linge.',
     description: 'Compact et pliable, ce séchoir d’appoint convient aux appartements et aux voyages. La télécommande le met en marche, l’arrête et ajuste les réglages. Essorez bien le linge, puis placez quatre à six articles légers.',
     points: ['Pliable, portable et facile à ranger', 'Télécommande', 'Lumière UV intégrée', 'Pour tee shirts, chaussettes, vêtements de bébé et vêtements de sport fins'],
