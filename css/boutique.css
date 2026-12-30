@@ -375,3 +375,4 @@ h2{font-size:clamp(28px,3.1vw,46px)}
 @media print{.tete,.pied,.wa,.annonce,.saut,.actes,.avancee,.legal{display:none!important}.recu{grid-template-columns:1fr}.bande{padding:0!important}}
 .texte dl>div>dd{text-align:left;font-weight:400;max-width:none}.texte dl{max-width:none}
 @media(max-width:380px){.texte h1{font-size:33px}}
+.consignes{margin:16px 0;padding-left:22px;display:grid;gap:8px;text-align:left}#attente .champ{margin-top:18px;text-align:left}#attente .actes{justify-content:flex-start}

@@ -1,7 +1,7 @@
 const vue = $('#vue');
 const fenetre = $('#fenetre');
-const ONGLETS = [['jour', 'Accueil', '<path d="M3.500 11 12 4l8.500 7v9h-6v-5.500h-5V20h-6z"/>'], ['commandes', 'Commandes', '<path d="M5 8.500h14l1 12H4z"/><path d="M8.500 11V7a3.500 3.500 0 0 1 7 0v4"/>'], ['offres', 'Offres', '<path d="M3.500 12.500V4.500h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.300"/><path d="M10.500 15.500l4-2.500"/>'], ['produits', 'Produits', '<path d="M12 3.500 20 8v8.500l-8 4.500-8-4.500V8z"/><path d="M4 8l8 4.500L20 8M12 12.500V21"/>'], ['ventes', 'Ventes', '<path d="M4 20V4M4 20h16.500M8.500 16v-4M13 16V8M17.500 16v-6"/>'], ['clients', 'Clients', '<circle cx="9.500" cy="8" r="3.700"/><path d="M3 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.800.9 2.800 2.700 3 5.400"/>'], ['livraison', 'Livraison', '<path d="M3 6.500h11v10H3zM14 10h4l3 3.500v3h-7z"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/>']];
-const REGLEMENTS = ['En attente', 'Payé', 'Échoué', 'Remboursé'];
+const ONGLETS = [['jour', 'Accueil', '<path d="M3.500 11 12 4l8.500 7v9h-6v-5.500h-5V20h-6z"/>'], ['commandes', 'Commandes', '<path d="M5 8.500h14l1 12H4z"/><path d="M8.500 11V7a3.500 3.500 0 0 1 7 0v4"/>'], ['offres', 'Offres', '<path d="M3.500 12.500V4.500h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.300"/><path d="M10.500 15.500l4-2.500"/>'], ['produits', 'Produits', '<path d="M12 3.500 20 8v8.500l-8 4.500-8-4.500V8z"/><path d="M4 8l8 4.500L20 8M12 12.500V21"/>'], ['ventes', 'Ventes', '<path d="M4 20V4M4 20h16.500M8.500 16v-4M13 16V8M17.500 16v-6"/>'], ['clients', 'Clients', '<circle cx="9.500" cy="8" r="3.700"/><path d="M3 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.800.9 2.800 2.700 3 5.400"/>'], ['livraison', 'Livraison', '<path d="M3 6.500h11v10H3zM14 10h4l3 3.500v3h-7z"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/>'], ['paiement', 'Paiement', '<rect x="3" y="5.500" width="18" height="13.500" rx="2.500"/><path d="M3 10h18M7 15h4"/>']];
+const REGLEMENTS = ['En attente', 'À vérifier', 'Payé', 'Échoué', 'Remboursé'];
 const RESERVE = ['Confirmée', 'En préparation', 'Prête à expédier', 'En livraison', 'Livrée'];
 const JOUR = 864e5;
 const etat = { onglet: 'jour', filtre: '', client: '', cherche: '', max: 20, periode: 30, du: '', au: '' };
@@ -199,7 +199,7 @@ function vueJour() {
     <section class="carte verre l4"><div class="titreCarte"><h2>Où l’on livre</h2></div>${barres(trier(cumuler(d.payees, c => [[c.client.ville, somme(c)]])).slice(0, 7))}</section>
     <section class="carte verre l6"><div class="titreCarte"><h2>État des stocks</h2><button class="lienBouton" data-onglet="produits">Tous les produits</button></div><div class="tableau">${bas.length ? bas.map(p => `<button class="rang rangStock" data-produit="${esc(p.id)}"><span class="mini">${visuel(p)}</span><b>${esc(p.court || p.nom)}</b><span>${stockDe(p) ? `Il en reste ${stockDe(p)}` : 'Épuisé'}</span>${pastille(!stockDe(p) ? 'Rupture' : stockDe(p) <= seuilDe(p) ? 'À réapprovisionner' : 'Suffisant')}</button>`).join('') : `<p class="reste">Renseignez vos quantités dans Produits pour être prévenu à temps.</p>`}</div></section>
     <section class="carte verre l6"><div class="titreCarte"><h2>Activité récente</h2></div><ol class="fil">${recents.map(([t, s, c]) => `<li><button data-commande="${esc(c.ref)}"><b>${esc(s)}</b><span>${esc(c.client.prenom)} ${esc(c.client.nom)}, ${argent(c.total)}</span><time>${dateCourte(t)}</time></button></li>`).join('') || '<li class="reste">Aucune activité.</li>'}</ol></section>
-  </div>`;
+  </div>${Serveur.actif ? `<div class="compte"><span>Connecté avec ${esc(Serveur.session?.courriel)}</span><button class="lienBouton" data-motdepasse>Changer mon mot de passe</button><button class="lienBouton" data-sortir>Se déconnecter</button></div>` : ''}`;
 }
 
 function vueVentes() {
@@ -356,7 +356,7 @@ function apercuOffre() {
   $('#oCompte').textContent = pluriel($$('[name=oProduit]:checked').length, 'produit choisi').replace(/produit choisis$/, 'produits choisis');
 }
 
-function enregistrerOffre(f) {
+async function enregistrerOffre(f) {
   const err = $('#erreurOffre');
   const nom = $('#oNom').value.trim();
   const taux = Math.round(+$('#oTaux').value);
@@ -374,7 +374,7 @@ function enregistrerOffre(f) {
   const relance = i >= 0 && etatOffre(l[i]) === 'Terminée';
   const o = { id: i >= 0 && !relance ? l[i].id : 'o' + Date.now().toString(36), nom, taux, debut: debut.toISOString(), fin: fin.toISOString(), message: $('#oMessage').value.trim(), produits, pause: i >= 0 && !relance ? !!l[i].pause : false };
   i >= 0 && !relance ? l.splice(i, 1, o) : l.unshift(o);
-  if (!Magasin.sauverOffres(l)) return dire('L’offre n’a pas pu être enregistrée sur cet appareil.');
+  if (!await Magasin.sauverOffres(l)) return dire('L’offre n’a pas pu être enregistrée. Réessayez.');
   fenetre.close(); afficher();
   annoncer(etatOffre(o) === 'En cours' ? 'L’offre est en ligne dans la boutique.' : etatOffre(o) === 'Programmée' ? `L’offre commencera le ${quand(o.debut)}.` : 'Offre enregistrée.');
 }
@@ -384,9 +384,29 @@ function vueLivraison() {
   <section class="carte verre"><div class="tableau">${Magasin.zones().map(z => `<div class="rang zone"><b>${drapeau(z)}${esc(z.nom)}</b><label>Tarif<input class="court" type="number" min="0" data-tarif="${esc(z.id)}" value="${z.prix ?? ''}"></label><label class="bascule"><input type="checkbox" data-kilo="${esc(z.id)}"${z.parKg ? ' checked' : ''}>Par kilo</label><label class="bascule"><input type="checkbox" data-actif="${esc(z.id)}"${z.actif === false ? '' : ' checked'}>Ouverte</label><span>${esc(z.groupe)}</span></div>`).join('')}</div></section>`;
 }
 
+function vuePaiement() {
+  const l = Magasin.paiements();
+  const incomplet = ['responsable', 'adresse', 'courriel', 'rccm'].some(k => !ENTREPRISE[k]);
+  return `<div class="haut"><div><h1>Paiement</h1><p>L’acheteur envoie l’argent sur le numéro de la boutique et donne la référence. Vous vérifiez la réception, puis vous validez la commande.</p></div></div>
+  <section class="carte verre consigne"><h2>Avant d’ouvrir un moyen de paiement</h2><ul><li>Utilisez un compte marchand au nom de la boutique, pas un compte personnel.</li><li>Ne préparez jamais un colis avant d’avoir vu l’argent dans votre application. Une capture d’écran ne suffit pas.</li><li>Dès qu’un moyen est ouvert, le mode essai s’arrête et les commandes sont réelles.</li>${incomplet ? '<li><b>Les mentions légales du site sont incomplètes. Faites les compléter avant de vendre.</b></li>' : ''}</ul></section>
+  <div class="mosaique comptes">${PAIEMENTS.filter(m => m !== 'Carte bancaire').map(m => { const p = l.find(x => x.id === m) || {}; return `<form class="carte verre l6 grille compteMarchand" data-compte="${esc(m)}"><div class="titreCarte plein"><h2>${esc(m)}</h2>${pastille(p.actif ? 'Ouvert' : 'Fermé')}</div><label class="champ">Numéro qui reçoit<input name="numero" type="tel" value="${esc(p.numero)}" placeholder="+225"></label><label class="champ">Nom affiché au client<input name="titulaire" value="${esc(p.titulaire)}"></label><label class="champ plein">Lien de paiement, si vous en avez un<input name="lien" type="url" value="${esc(p.lien)}" placeholder="https://"></label><label class="bascule plein"><input type="checkbox" name="actif"${p.actif ? ' checked' : ''}>Ouvert aux acheteurs</label><p class="erreur plein" role="alert"></p><button class="bouton contour plein" type="submit">Enregistrer</button></form>`; }).join('')}</div>`;
+}
+
+async function enregistrerCompte(f) {
+  const v = Object.fromEntries(new FormData(f));
+  const err = $('.erreur', f);
+  const p = { id: f.dataset.compte, numero: v.numero.trim(), titulaire: v.titulaire.trim(), lien: v.lien.trim(), actif: 'actif' in v };
+  if (p.actif && p.numero.replace(/\D/g, '').length < 8) { err.textContent = 'Entrez le numéro qui reçoit l’argent avant d’ouvrir ce moyen.'; return; }
+  if (p.actif && !p.titulaire) { err.textContent = 'Entrez le nom que l’acheteur verra en payant.'; return; }
+  if (p.lien && !/^https:\/\/\S+$/.test(p.lien)) { err.textContent = 'Le lien doit commencer par https://'; return; }
+  if (!await Magasin.sauverPaiements([...Magasin.paiements().filter(x => x.id !== p.id), p])) return;
+  afficher();
+  annoncer(p.actif ? `${p.id} est ouvert dans la boutique.` : `${p.id} est enregistré, fermé aux acheteurs.`);
+}
+
 function afficher() {
   menu();
-  vue.innerHTML = { jour: vueJour, commandes: vueCommandes, produits: vueProduits, ventes: vueVentes, clients: vueClients, livraison: vueLivraison, offres: vueOffres }[etat.onglet]();
+  vue.innerHTML = { jour: vueJour, commandes: vueCommandes, produits: vueProduits, ventes: vueVentes, clients: vueClients, livraison: vueLivraison, offres: vueOffres, paiement: vuePaiement }[etat.onglet]();
   dessinerTout();
 }
 
@@ -405,11 +425,12 @@ function feuilleCommande(ref) {
   ouvrir(`<header><div><h2>${esc(c.client.prenom)} ${esc(c.client.nom)}</h2><p style="margin-top:8px">${esc(c.ref)}, reçue le ${dateCourte(c.date)}</p></div><button class="bouton contour" data-fermer>Fermer</button></header>
   <div class="actes"><a class="bouton" href="https://wa.me/${international}?text=${encodeURIComponent(mot)}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="bouton contour" href="tel:+${international}">${esc(c.client.telephone)}</a></div>
   <div class="grille"><label class="champ" for="statut">Étape<select id="statut" data-ref="${esc(c.ref)}">${STATUTS.map(s => `<option${s === c.statut ? ' selected' : ''}>${s}</option>`).join('')}</select></label><label class="champ" for="reglement">Paiement, ${esc(c.paiement)}<select id="reglement" data-ref="${esc(c.ref)}">${REGLEMENTS.map(s => `<option${s === c.reglement ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+  ${c.reglement === 'À vérifier' ? `<div class="plein preuve"><p>Référence donnée par l’acheteur : <b>${esc(c.reference)}</b></p><p>Cherchez ${argent(c.total)} dans votre application ${esc(c.paiement)} avant de valider.</p><button class="bouton" data-recu="${esc(c.ref)}">J’ai bien reçu l’argent</button></div>` : c.reference ? `<p class="plein">Référence du paiement : <b>${esc(c.reference)}</b></p>` : ''}
   ${suivant && suivant !== 'Annulée' && c.statut !== 'Annulée' ? `<button class="bouton plein" data-avancer="${esc(c.ref)}">Passer à « ${suivant} »</button>` : ''}
   ${champ('transporteur', 'Transporteur', c.transporteur, `data-suivi="${esc(c.ref)}"`)}${champ('numeroSuivi', 'Numéro de suivi', c.numeroSuivi, `data-suivi="${esc(c.ref)}"`)}</div>
   <dl>${c.lignes.map(l => `<div><dt>${l.q} × ${esc(l.nom)}${l.detail ? `, ${esc(l.detail)}` : ''}</dt><dd>${argent(l.prix * l.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>Total</dt><dd>${argent(c.total)}</dd></div></dl>
   <div><h2>Adresse</h2><p style="margin-top:10px">${esc(c.client.quartier)}, ${esc(c.client.ville)}, ${esc(c.pays)}</p>${c.client.indications ? `<p>${esc(c.client.indications)}</p>` : ''}</div>
-  <div><h2>Historique</h2><dl style="margin-top:10px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${dateCourte(d)}</dd></div>`).join('')}</dl></div>`);
+  <div><h2>Historique</h2><dl style="margin-top:10px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${dateCourte(d)}</dd></div>`).join('')}</dl></div>${Serveur.actif && c.essai ? `<button class="bouton contour" data-otecommande="${esc(c.ref)}">Supprimer cette commande d’essai</button>` : ''}`);
 }
 
 function bougerStock(c, sens) {
@@ -526,12 +547,19 @@ async function enregistrerProduit() {
   const video = $('#pVideo').files[0];
   if (video) {
     if (video.size > 52428800) { err.textContent = 'La vidéo dépasse 50 Mo. Choisissez un extrait plus court.'; if (neuf) p.id = ''; return; }
-    try { await Medias.sauver(p.id, video); p.video = true; } catch (e) { err.textContent = 'La vidéo n’a pas pu être enregistrée sur cet appareil.'; if (neuf) p.id = ''; return; }
+    err.textContent = 'Envoi de la vidéo en cours.';
+    try { if (Serveur.actif) p.video = await Gerant.deposer(`videos/${p.id}-${Date.now()}.${(video.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '')}`, video); else { await Medias.sauver(p.id, video); p.video = true; } } catch (e) { err.textContent = 'La vidéo n’a pas pu être enregistrée. Utilisez un fichier MP4, MOV ou WebM.'; if (neuf) p.id = ''; return; }
   }
   if (p.rendu && (p.images || []).some(x => x.startsWith('data:'))) p.rendu = false;
+  if (Serveur.actif && (p.images || []).some(x => x.startsWith('data:'))) {
+    err.textContent = 'Envoi des photos en cours.';
+    try {
+      for (let n = 0; n < p.images.length; n++) if (p.images[n].startsWith('data:')) p.images[n] = await Gerant.deposer(`produits/${p.id}-${Date.now()}-${n}.jpg`, await (await fetch(p.images[n])).blob());
+    } catch (e) { err.textContent = 'Les photos n’ont pas pu être envoyées. Vérifiez votre connexion, puis réessayez.'; if (neuf) p.id = ''; return; }
+  }
   const i = l.findIndex(x => x.id === p.id);
   i < 0 ? l.unshift(p) : l.splice(i, 1, p);
-  if (!Magasin.sauverProduits(l)) { err.textContent = 'La mémoire de ce navigateur est pleine. Enlevez une photo ou réduisez leur nombre.'; if (neuf) p.id = ''; return; }
+  if (!await Magasin.sauverProduits(l)) { err.textContent = Serveur.actif ? 'Le produit n’a pas pu être enregistré. Réessayez.' : 'La mémoire de ce navigateur est pleine. Enlevez une photo ou réduisez leur nombre.'; if (neuf) p.id = ''; return; }
   fenetre.close();
   afficher();
   annoncer(neuf ? 'Produit ajouté à la boutique.' : 'Produit enregistré.');
@@ -660,6 +688,13 @@ document.addEventListener('click', async e => {
     Magasin.sauverOffres(Magasin.offres().filter(o => o.id !== d.suppoffre));
     fenetre.close(); afficher(); annoncer('Offre supprimée.');
   }
+  if ('otecommande' in d) {
+    if (!d.sur) { d.sur = '1'; t.textContent = 'Appuyez encore pour supprimer définitivement'; return; }
+    try { await Gerant.supprimerCommande(d.otecommande); fenetre.close(); afficher(); annoncer('Commande d’essai supprimée.'); } catch (x) { annoncer('La commande n’a pas pu être supprimée. Réessayez.'); }
+  }
+  if ('recu' in d) { modifierCommande(d.recu, c => { c.reglement = 'Payé'; c.historique.push([new Date().toISOString(), 'Paiement reçu']); }); feuilleCommande(d.recu); annoncer('Paiement validé.'); }
+  if ('sortir' in d) { await Gerant.sortir(); location.reload(); }
+  if ('motdepasse' in d) feuilleMotDePasse();
   if ('zoneplus' in d) feuilleZone();
   if ('exemples' in d) chargerExemples();
   if ('effacer' in d) { Magasin.sauverCommandes(Magasin.commandes().filter(c => !c.exemple)); Coffre.ecrire('exemples', 'non'); afficher(); annoncer('Exemples retirés. Vos vraies commandes restent.'); }
@@ -697,13 +732,76 @@ document.addEventListener('input', e => { if (e.target.id === 'oTaux' || e.targe
 
 document.addEventListener('submit', e => {
   e.preventDefault();
-  if (e.target.id === 'produit') enregistrerProduit();
+  if (e.target.id === 'entrer') entrer(e.target);
+  if (e.target.id === 'motDePasse') changerMotDePasse();
+  if (e.target.id === 'produit') { const b = $('[type=submit]', e.target); if (b) b.disabled = true; enregistrerProduit().finally(() => { if (b) b.disabled = false; }); }
+  if (e.target.dataset.compte) enregistrerCompte(e.target);
   if (e.target.id === 'offre') enregistrerOffre(e.target);
   if (e.target.id === 'rayon') { const n = $('#rNom').value.trim(); if (n) { Magasin.sauverCategories([...Magasin.categories(), { id: 'r' + Date.now(), nom: n }]); feuilleRayons(); annoncer('Rayon ajouté.'); } }
   if (e.target.id === 'zone') { const v = $('#zPrix').value; Magasin.sauverZones([...Magasin.zones(), (k => { const ville = $('#zNom').value.trim(); return { id: 'z' + Date.now(), nom: k ? `${ville}, ${DRAPEAUX[k][0]}` : ville, ...(k && { ville, pays: DRAPEAUX[k][0], drapeau: k }), groupe: k ? 'Autres pays' : $('#zGroupe').value, prix: v === '' ? null : +v }; })($('#zPays').value)]); fenetre.close(); afficher(); annoncer('Destination ajoutée.'); }
 });
 
-setInterval(() => { if (etat.onglet === 'offres' && !fenetre.open) { const y = scrollY; afficher(); scrollTo(0, y); } }, 60000);
+function connexion(message = '') {
+  document.body.classList.add('ferme');
+  vue.innerHTML = `<form id="entrer" class="carte verre entree"><img src="img/logo.webp" alt="Koridjo Boutique" width="420" height="373"><h1>Espace gérant</h1>${champ('courriel', 'Adresse mail', Serveur.session?.courriel || '', 'type="email" autocomplete="username" required')}${champ('passe', 'Mot de passe', '', 'type="password" autocomplete="current-password" required')}<p class="erreur" id="eErreur" role="alert">${esc(message)}</p><button class="bouton" type="submit">Se connecter</button><a class="lien" href="index.html">Voir la boutique</a></form>`;
+}
+
+async function entrer(f) {
+  const b = $('[type=submit]', f);
+  const err = $('#eErreur');
+  if (!$('#courriel').value.trim() || !$('#passe').value) { err.textContent = 'Entrez votre adresse mail et votre mot de passe.'; return; }
+  b.disabled = true;
+  err.textContent = '';
+  try {
+    await Gerant.entrer($('#courriel').value.trim(), $('#passe').value);
+    await demarrer();
+  } catch (e) {
+    err.textContent = e.etat === 400 ? 'Adresse mail ou mot de passe incorrect.' : e.etat === 429 ? 'Trop d’essais. Attendez quelques minutes.' : 'Le serveur ne répond pas. Vérifiez votre connexion.';
+    b.disabled = false;
+  }
+}
+
+function feuilleMotDePasse() {
+  ouvrir(`<header><h2>Changer mon mot de passe</h2><button class="bouton contour" data-fermer>Fermer</button></header><form id="motDePasse" class="grille">${champ('nouveauPasse', 'Nouveau mot de passe', '', 'type="password" autocomplete="new-password" required', '12 caractères au minimum', 'plein')}<p class="erreur plein" id="mErreur" role="alert"></p><button class="bouton plein" type="submit">Enregistrer</button></form>`);
+}
+
+async function changerMotDePasse() {
+  const v = $('#nouveauPasse').value;
+  if (v.length < 12) { $('#mErreur').textContent = 'Choisissez au moins 12 caractères.'; return; }
+  try { await Gerant.motDePasse(v); fenetre.close(); annoncer('Mot de passe changé.'); } catch (e) { $('#mErreur').textContent = e.etat === 422 ? 'Ce mot de passe est trop simple ou déjà utilisé.' : 'Le mot de passe n’a pas pu être changé. Déconnectez vous, reconnectez vous, puis réessayez.'; }
+}
+
+async function demarrer() {
+  if (!await Gerant.autorise()) { const m = Serveur.session?.courriel; await Gerant.sortir(); connexion(`Le compte ${m} n’a pas encore accès à la gestion. Demandez à SC Project de l’activer.`); return; }
+  await Gerant.charger();
+  Coffre.ecrire('exemples', 'non');
+  document.body.classList.remove('ferme');
+  afficher();
+  clearInterval(demarrer.t);
+  demarrer.t = setInterval(relire, 15000);
+}
+
+async function relire() {
+  try {
+    const r = await Gerant.charger();
+    if (!r?.change) return;
+    if (!fenetre.open && !document.activeElement?.matches('input,textarea,select')) { const y = scrollY; afficher(); scrollTo(0, y); } else menu();
+    r.nouvelles.slice(0, 3).forEach(nouvelleCommande);
+  } catch (e) { if (e.etat === 401) { clearInterval(demarrer.t); fenetre.close(); connexion('Votre session est terminée. Reconnectez vous.'); } }
+}
+
+Gerant.surEchec = async e => {
+  if (e.etat === 401) { fenetre.close(); connexion('Votre session est terminée. Reconnectez vous.'); return; }
+  Gerant.file = Promise.resolve();
+  await Gerant.charger().catch(() => {});
+  if (!fenetre.open) afficher();
+  annoncer('Le changement n’a pas été enregistré. Vérifiez votre connexion, puis recommencez.');
+};
+
+setInterval(() => { if (etat.onglet === 'offres' && !document.body.classList.contains('ferme') && !fenetre.open) { const y = scrollY; afficher(); scrollTo(0, y); } }, 60000);
 canal?.addEventListener('message', e => { if (e.data.type === 'commande') nouvelleCommande(e.data.ref); });
 if ('serviceWorker' in navigator && self === top && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-if (Coffre.lire('exemples', '') === '' || (Coffre.lire('exemples', '') === 'oui' && !Magasin.commandes().some(c => c.exemple))) chargerExemples(); else afficher();
+if (Serveur.actif) {
+  Gerant.brancher();
+  if (Serveur.session) demarrer().catch(e => connexion(e.etat === 401 ? '' : 'Le serveur ne répond pas. Vérifiez votre connexion.')); else connexion();
+} else if (Coffre.lire('exemples', '') === '' || (Coffre.lire('exemples', '') === 'oui' && !Magasin.commandes().some(c => c.exemple))) chargerExemples(); else afficher();

@@ -155,3 +155,11 @@ tbody th{grid-column:1/-1;border:0;padding:0}td{border:0;padding:0;text-align:le
 .choixProduit:has(:checked){border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange);background:#fff}.choixProduit:has(:disabled){opacity:.6;cursor:default}
 @media(max-width:560px){.barre nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}.barre nav::-webkit-scrollbar{display:none}.barre nav button,.barre nav button[data-onglet=commandes]{flex:1 0 66px}}
 .fichePro .ligneInfo .prix{min-width:0}.fichePro .prix s{display:block;margin:3px 0 0}.vignettesOffre>span:last-child{white-space:nowrap}
+
+.ferme{padding-left:var(--marge)}.ferme .barre{display:none}
+.entree{display:grid;gap:16px;width:min(430px,100%);margin:clamp(20px,8vh,90px) auto;padding:32px clamp(20px,5vw,36px)}
+.entree img{width:120px;height:auto}.entree h1{font-size:30px}.entree .lien{justify-self:start}.entree .erreur:empty{display:none}
+.compte{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;margin-top:18px;font-size:15px}
+.consigne{margin-bottom:14px}.consigne ul{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
+.compteMarchand .titreCarte{margin-bottom:0}.pastille[data-s="Ouvert"]{background:#17714A;color:#fff}.pastille[data-s="À vérifier"]{background:var(--orange);color:#fff}
+.preuve{display:grid;gap:8px;padding:16px;border-radius:16px;background:#F2D9C6}.preuve .bouton{justify-self:start}

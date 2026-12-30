@@ -58,6 +58,8 @@ const Magasin = {
   sauverZones: l => Coffre.ecrire('zones', l),
   offres: () => Coffre.lire('offres', []),
   sauverOffres: l => { const r = Coffre.ecrire('offres', l); canal?.postMessage({ type: 'offres' }); return r; },
+  paiements: () => Coffre.lire('paiements', []),
+  sauverPaiements: l => Coffre.ecrire('paiements', l),
   commandes: () => Coffre.lire('commandes', []),
   sauverCommandes: l => Coffre.ecrire('commandes', l),
   panier: () => Coffre.lire('panier', []),
@@ -69,6 +71,10 @@ const Magasin = {
     canal?.postMessage({ type: 'commande', ref: c.ref });
   }
 };
+
+const directs = () => Magasin.paiements().filter(p => p.actif && p.numero);
+const enEssai = () => PAIEMENT_ESSAI && !directs().length;
+const moyens = () => directs().length ? directs().map(p => p.id) : PAIEMENTS;
 
 const Medias = {
   ouvrir: () => new Promise((ok, non) => {
