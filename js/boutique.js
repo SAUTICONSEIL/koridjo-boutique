@@ -60,7 +60,7 @@ function evenement(o) {
 function pageOffre(id) {
   const o = offresActives().find(x => x.id === id);
   if (!o) return `<section class="bande premiere"><div class="large vide"><h1>Cette offre est terminée</h1><p>Les articles sont revenus à leur prix habituel. D’autres promotions vous attendent peut être.</p><a class="bouton" href="#promotions">Voir les promotions</a></div></section>`;
-  return `<section class="bande premiere"><div class="large"><div class="enteteOffre"><div><h1>${esc(o.nom)}</h1><p>${o.taux} % de remise. ${esc(o.message || 'Les prix affichés tiennent déjà compte de l’offre.')}</p></div>${rebours(o)}</div>${grille(articlesOffre(o))}</div></section>`;
+  return `<section class="bande premiere"><div class="large"><div class="enteteOffre"><div><h1>${esc(o.nom)}</h1><p>${o.taux} % de remise. ${esc(o.message || 'Les prix affichés tiennent déjà compte de l’offre.')}</p><p>Du ${new Date(o.debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} au ${new Date(o.fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, dans la limite du stock. Non cumulable avec une autre promotion.</p></div>${rebours(o)}</div><h2 class="cache">Articles de l’offre</h2>${grille(articlesOffre(o))}</div></section>`;
 }
 
 let offresVues = offresActives().map(o => o.id + o.taux + o.fin + o.produits).join();
@@ -84,7 +84,7 @@ function accueil() {
   const c = Magasin.produit('ceinture');
   const actif = p => p && p.etat !== 'masque';
   const attente = visibles().filter(p => !enVente(p));
-  return `<section class="ouverture"><div class="scenique"><picture><source media="(max-width:760px)" srcset="img/lettres-mobile.jpg"><img src="img/lettres.jpg" alt="Le nom Koridjo sculpté en grand, entouré des articles de la boutique et d’oranges" width="2400" height="890"></picture>${REPERES.map(([id, x, y, mx, my]) => { const p = Magasin.produit(id); return actif(p) ? `<a class="repere${mx ? '' : ' grandEcran'}${x > 75 ? ' versGauche' : x < 25 ? ' versDroite' : ''}" style="--x:${x}%;--y:${y}%;--mx:${mx || 0}%;--my:${my || 0}%" href="#produit-${id}"><i></i><span class="verre">${esc(p.court)}<b class="prix">${prixDebut(p)}${argent(prixDe(p))}</b></span></a>` : ''; }).join('')}</div>
+  return `<section class="ouverture"><div class="scenique"><picture><source media="(max-width:760px)" srcset="img/lettres-mobile.webp"><img fetchpriority="high" src="img/lettres.webp" alt="Le nom Koridjo sculpté en grand, entouré des articles de la boutique et d’oranges" width="2400" height="890"></picture>${REPERES.map(([id, x, y, mx, my]) => { const p = Magasin.produit(id); return actif(p) ? `<a class="repere${mx ? '' : ' grandEcran'}${x > 75 ? ' versGauche' : x < 25 ? ' versDroite' : ''}" style="--x:${x}%;--y:${y}%;--mx:${mx || 0}%;--my:${my || 0}%" href="#produit-${id}"><i></i><span class="verre">${esc(p.court)}<b class="prix">${prixDebut(p)}${argent(prixDe(p))}</b></span></a>` : ''; }).join('')}</div>
     <div class="large accroche"><h1>La maison se simplifie, pièce par pièce.</h1><div><p>Des objets pratiques, choisis avec soin et vendus au juste prix. Livrés à Abidjan, dans toute la Côte d’Ivoire et en Afrique.</p><div class="actes"><a class="bouton" href="#boutique">Voir la boutique</a><a class="bouton contour" href="#livraison">Calculer ma livraison</a></div></div></div></section>
   <nav class="bande rayonsAccueil" aria-label="Rayons"><div class="large">${rayons()}</div></nav>
   ${offresActives().map(evenement).join('')}
@@ -274,7 +274,7 @@ function resume(l, bouton) {
 function panier() {
   const l = lignesPleines();
   if (!l.length) return `<section class="bande premiere"><div class="large vide"><h1>Votre panier est vide</h1><p>Faites le tour de la maison et ajoutez ce qui vous manque.</p><a class="bouton" href="#boutique">Voir la boutique</a></div></section>`;
-  return `<section class="bande"><div class="large"><h1>Votre panier</h1><div class="caisse"><div>${l.map(x => `<div class="ligneArticle"><a class="image" href="#produit-${esc(x.id)}">${visuel(x.p, x.choix)}</a><div><h3>${esc(x.p.court || x.p.nom)}</h3>${detailChoix(x.choix) ? `<p>${esc(detailChoix(x.choix))}</p>` : ''}<div class="quantite"><button data-ligne="${esc(cleLigne(x))}" data-pas="-1" aria-label="Moins">−</button><b>${x.q}</b><button data-ligne="${esc(cleLigne(x))}" data-pas="1" aria-label="Plus">+</button></div></div><div class="fin2"><div class="prix">${argent(prixDe(x.p, x.choix) * x.q)}</div><button class="retirer" data-ligne="${esc(cleLigne(x))}" data-pas="0">Retirer</button></div></div>`).join('')}<div style="margin-top:26px;max-width:380px">${selecteurZones('zonePanier')}</div></div>${resume(l, '<a class="bouton" href="#commande">Commander</a>')}</div></div></section>`;
+  return `<section class="bande"><div class="large"><h1>Votre panier</h1><div class="caisse"><div>${l.map(x => `<div class="ligneArticle"><a class="image" href="#produit-${esc(x.id)}">${visuel(x.p, x.choix)}</a><div><h2>${esc(x.p.court || x.p.nom)}</h2>${detailChoix(x.choix) ? `<p>${esc(detailChoix(x.choix))}</p>` : ''}<div class="quantite"><button data-ligne="${esc(cleLigne(x))}" data-pas="-1" aria-label="Moins">−</button><b>${x.q}</b><button data-ligne="${esc(cleLigne(x))}" data-pas="1" aria-label="Plus">+</button></div></div><div class="fin2"><div class="prix">${argent(prixDe(x.p, x.choix) * x.q)}</div><button class="retirer" data-ligne="${esc(cleLigne(x))}" data-pas="0">Retirer</button></div></div>`).join('')}<div style="margin-top:26px;max-width:380px">${selecteurZones('zonePanier')}</div></div>${resume(l, '<a class="bouton" href="#commande">Commander</a>')}</div></div></section>`;
 }
 
 function commande() {
@@ -289,7 +289,8 @@ function commande() {
     <div class="plein">${selecteurZones('zoneCommande')}</div>
     ${champ('ville', 'Ville', 'required')}${champ('quartier', 'Commune ou quartier', 'required')}
     <label class="champ plein" for="indications">Repères pour le livreur<textarea id="indications" name="indications">${esc(b.indications)}</textarea></label>
-    <p class="erreur plein" id="erreur" role="alert"></p></div>
+    <p class="erreur plein" id="erreur" role="alert"></p>
+    <p class="plein petit">Ces informations servent à préparer et livrer votre commande. <a href="#confidentialite">Comment nous les protégeons</a></p></div>
     ${resume(l, fraisLivraison(zoneChoisie(), l).montant === null ? '<button class="bouton" type="submit">Demander le tarif de livraison</button><p>La boutique vous donne le tarif exact, puis vous payez.</p>' : '<button class="bouton" type="submit">Continuer vers le paiement</button><p>Wave, Orange Money, MTN, Moov ou carte bancaire.</p>')}</form></div></section>`;
 }
 
@@ -370,7 +371,7 @@ function paiement() {
     <fieldset class="tuiles"><legend class="cache">Moyen de paiement</legend>${PAIEMENTS.map((m, i) => `<label class="tuile"><input type="radio" name="moyen" value="${esc(m)}"${m === moyen ? ' checked' : ''}><i class="pastille m${i}" aria-hidden="true"></i><span><b>${esc(m)}</b>${esc(AIDE_PAIEMENT[m])}</span></label>`).join('')}</fieldset>
     <label class="champ" for="numeroPaiement"${carte ? ' hidden' : ''}>Numéro qui paie<input id="numeroPaiement" type="tel" inputmode="tel" autocomplete="tel" value="${esc(c.client.telephone)}"></label>
     <p class="erreur" id="erreur" role="alert"></p></div>
-    <aside class="total"><h2>Commande ${esc(c.ref)}</h2><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div></dl><div class="somme"><span>À payer</span><span class="prix">${argent(c.total)}</span></div><button class="bouton" type="submit" id="boutonPayer">Payer ${argent(c.total)}</button><p>Livré à ${esc(c.client.prenom)} ${esc(c.client.nom)}, ${esc(c.client.quartier)}, ${esc(c.client.ville)}. <a class="lien" href="#commande">Modifier</a></p></aside></form>
+    <aside class="total"><h2>Commande ${esc(c.ref)}</h2><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div></dl><div class="somme"><span>À payer</span><span class="prix">${argent(c.total)}</span></div><button class="bouton" type="submit" id="boutonPayer">Payer ${argent(c.total)}</button><p class="petit">En payant, vous acceptez les <a href="#conditions">conditions de vente</a>.</p><p>Livré à ${esc(c.client.prenom)} ${esc(c.client.nom)}, ${esc(c.client.quartier)}, ${esc(c.client.ville)}. <a class="lien" href="#commande">Modifier</a></p></aside></form>
     <dialog id="attente" aria-labelledby="titreAttente"></dialog></div></section>`;
 }
 
@@ -401,7 +402,7 @@ function confirmation() {
   const c = Magasin.commandes().find(x => x.ref === Coffre.lire('derniere', ''));
   if (!c) return perdu();
   if (c.livraison === null) return `<section class="bande premiere"><div class="large"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, il manque le tarif de livraison.</h1><p>Envoyez votre demande : la boutique vous donne le tarif pour ${esc(c.zone)}, puis vous payez.</p><a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(messageCommande(c))}">Demander le tarif sur WhatsApp</a><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><p>Total hors livraison : ${argent(c.total)}</p></div></div></section>`;
-  return `<section class="bande premiere"><div class="large">${etapes(3)}<div class="recu"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, votre commande est payée.</h1><p>La boutique prépare votre colis et vous appelle au ${esc(c.client.telephone)} pour la livraison.</p>${c.essai ? '<p class="essai">Paiement simulé : aucun argent n’a été prélevé.</p>' : ''}<div class="actes"><a class="bouton" href="#suivi">Suivre ma commande</a><a class="bouton contour" href="#boutique">Retour à la boutique</a></div></div>
+  return `<section class="bande premiere"><div class="large">${etapes(3)}<div class="recu"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, votre commande est payée.</h1><p>La boutique prépare votre colis et vous appelle au ${esc(c.client.telephone)} pour la livraison.</p>${c.essai ? '<p class="essai">Paiement simulé : aucun argent n’a été prélevé.</p>' : ''}<div class="actes"><a class="bouton" href="#suivi">Suivre ma commande</a><button class="bouton contour" data-imprimer>Garder mon reçu</button><a class="lien" href="#boutique">Retour à la boutique</a></div></div>
     <aside class="total"><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>Payé avec</dt><dd>${esc(c.paiement)}</dd></div></dl><div class="somme"><span>Total</span><span class="prix">${argent(c.total)}</span></div></aside></div></div></section>`;
 }
 
@@ -422,6 +423,38 @@ function livraison() {
 }
 
 const apropos = () => `<section class="bande premiere"><div class="large apropos"><div class="image"><img src="img/colis.jpg" alt="Des colis Koridjo prêts à partir"></div><div><h1>Koridjo Boutique</h1><p>Née en Côte d’Ivoire il y a environ un an, la boutique choisit des objets pratiques, nouveaux et accessibles qui font gagner du temps à la maison.</p><p>Mini électroménager, petites machines, accessoires de cuisine et de ménage : chaque article a une tâche précise et la fait simplement.</p><p>Aujourd’hui la boutique livre aussi ses clients dans les pays voisins.</p><div class="actes" style="margin-top:26px"><a class="bouton" href="#boutique">Voir la boutique</a></div></div></div></section>`;
+
+const complet = v => v ? esc(v) : '<span class="manque">À compléter par la boutique</span>';
+const joindre = () => `<p>Par téléphone : ${CONTACT.telephones.map(([t, l]) => `<a href="tel:${esc(l)}">${esc(t)}</a>`).join(' ou ')}.<br>Par WhatsApp : <a target="_blank" rel="noopener" href="${lienWhatsApp('Bonjour Koridjo Boutique, ')}">écrire à la boutique</a>.<br>Par courriel : ${complet(ENTREPRISE.courriel)}</p>`;
+const pageTexte = (titre, corps) => `<section class="bande premiere"><div class="large texte"><h1>${titre}</h1>${PAIEMENT_ESSAI ? '<p class="essai">Site en période d’essai : aucun paiement n’est prélevé et les commandes restent dans votre navigateur.</p>' : ''}${corps}<p>Dernière mise à jour : ${esc(ENTREPRISE.maj)}.</p><nav class="legal" aria-label="Pages légales"><a href="#mentions">Mentions légales</a><a href="#conditions">Conditions de vente</a><a href="#confidentialite">Confidentialité</a></nav></div></section>`;
+
+const mentions = () => pageTexte('Mentions légales', `
+  <h2>Qui vend sur ce site</h2><dl>${[['Nom de la boutique', ENTREPRISE.nom], ['Nom du responsable ou raison sociale', ENTREPRISE.responsable], ['Forme juridique', ENTREPRISE.forme], ['Adresse complète', ENTREPRISE.adresse], ['Registre du commerce (RCCM)', ENTREPRISE.rccm], ['Compte contribuable', ENTREPRISE.contribuable]].map(([a, b]) => `<div><dt>${a}</dt><dd>${complet(b)}</dd></div>`).join('')}</dl>
+  <h2>Nous joindre</h2>${joindre()}
+  <h2>Hébergement et réalisation</h2><p>Le site est hébergé par ${esc(ENTREPRISE.hebergeur)}. Il a été réalisé par <a target="_blank" rel="noopener" href="${esc(ENTREPRISE.realisation[1])}">${esc(ENTREPRISE.realisation[0])}</a>.</p>
+  <h2>Photos et textes</h2><p>Le nom, le logo, les textes et les visuels de la boutique ne peuvent pas être réutilisés sans son accord. Certaines images sont des visuels de présentation : la fiche de l’article le précise.</p>
+  <h2>Loi applicable</h2><p>Ce site est soumis au droit ivoirien, notamment à la loi n° 2013-546 du 30 juillet 2013 sur les transactions électroniques.</p>`);
+
+const conditions = () => pageTexte('Conditions de vente', `
+  <h2>Les prix</h2><p>Les prix sont en francs CFA. Les frais de livraison ne sont pas compris dans le prix des articles : ils s’ajoutent selon votre destination et sont affichés avant le paiement. Une promotion s’applique pendant les dates indiquées et dans la limite du stock. Les remises ne s’additionnent pas : vous payez le prix le plus bas.</p>
+  <h2>La commande</h2><p>Vous choisissez vos articles, vous indiquez où livrer, puis vous vérifiez le détail et le total. Vous pouvez tout corriger jusqu’au paiement. La commande est ferme une fois le paiement accepté. Un récapitulatif avec votre numéro de commande s’affiche : gardez le, il sert à suivre votre colis. La vente est conclue en français.</p>
+  <h2>Le paiement</h2><p>Vous payez par Wave, Orange Money, MTN, Moov ou carte bancaire. Le paiement est traité par un prestataire spécialisé. La boutique ne voit et ne garde ni votre code secret ni votre numéro de carte.</p>
+  <h2>La livraison</h2><p>La boutique livre à Abidjan, en Côte d’Ivoire et dans plusieurs villes d’Afrique. Les tarifs sont sur la page <a href="#livraison">Livraison</a>. La boutique vous appelle pour convenir du passage. Si une livraison ne peut pas être faite, elle vous propose une nouvelle date ou un remboursement. Hors de Côte d’Ivoire, des droits de douane peuvent être demandés à l’arrivée.</p>
+  <h2>Changer d’avis</h2><p>Vous avez dix jours ouvrables après la livraison pour retourner un article, en échange ou contre remboursement, sans pénalité. Les frais de retour sont à votre charge. Prévenez la boutique avant l’envoi et rendez l’article complet et en bon état.</p>
+  <h2>Un article abîmé ou qui ne marche pas</h2><p>Contactez la boutique dès que possible avec votre numéro de commande et une photo. Elle échange l’article, le répare ou vous rembourse. Dans ce cas, le retour ne vous coûte rien. Vos droits prévus par la loi restent entiers.</p>
+  <h2>Les précautions d’emploi</h2><p>Lisez les conseils affichés sur chaque fiche, surtout pour les appareils chauffants, le charbon et les articles pour enfants.</p>
+  <h2>En cas de désaccord</h2><p>Écrivez d’abord à la boutique, la plupart des problèmes se règlent ainsi. À défaut, les tribunaux ivoiriens compétents peuvent être saisis. Le droit ivoirien s’applique, notamment la loi n° 2016-412 du 15 juin 2016 sur la consommation.</p>
+  <h2>Nous joindre</h2>${joindre()}`);
+
+const confidentialite = () => pageTexte('Confidentialité', `
+  <h2>Qui est responsable de vos données</h2><p>${esc(ENTREPRISE.nom)}, dont les coordonnées figurent dans les <a href="#mentions">mentions légales</a>.</p>
+  <h2>Ce que nous demandons, et pourquoi</h2><dl>${[['Nom et prénom', 'Préparer et remettre votre colis'], ['Téléphone', 'Vous appeler pour la livraison et confirmer le paiement'], ['Ville, quartier et repères', 'Livrer au bon endroit et calculer les frais'], ['Courriel, si vous le donnez', 'Vous écrire au sujet de la commande'], ['Contenu et montant de la commande', 'Traiter la commande et tenir la comptabilité']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p>Ces informations sont nécessaires pour livrer, sauf le courriel. Sans elles, la commande ne peut pas partir.</p>
+  <h2>Qui les reçoit</h2><p>La boutique, le livreur, le prestataire de paiement et les services techniques qui font fonctionner le site. Elles ne sont ni vendues ni louées. Si vous écrivez sur WhatsApp, vos messages passent aussi par ce service.</p>
+  <h2>Où elles sont gardées</h2><p>Certains services techniques sont situés hors de Côte d’Ivoire et de la CEDEAO. Ce transfert est soumis à l’autorisation de l’ARTCI. Référence de l’autorisation : ${complet(ENTREPRISE.artci)}</p>
+  <h2>Combien de temps</h2><p>Les commandes et les preuves de paiement sont gardées dix ans, durée prévue pour les documents électroniques. Le reste est supprimé dès qu’il n’est plus utile à la livraison ou à l’échange.</p>
+  <h2>Ce qui reste dans votre navigateur</h2><p>Votre panier, votre destination et vos dernières commandes sont enregistrés sur votre appareil pour que le site fonctionne. Il n’y a ni publicité ni outil de mesure d’audience.</p><p><button class="bouton contour" data-vider>Effacer mes données de ce navigateur</button></p>
+  <h2>Vos droits</h2><p>Vous pouvez demander à voir vos données, les corriger, les faire effacer ou vous opposer à leur utilisation, gratuitement. La boutique n’envoie pas de publicité sans votre accord. Vous pouvez aussi saisir l’ARTCI, l’autorité ivoirienne de protection des données.</p>${joindre()}
+  <p>Texte de référence : loi n° 2013-450 du 19 juin 2013 sur la protection des données à caractère personnel.</p>`);
 
 const perdu = () => `<section class="bande premiere"><div class="large vide"><h1>Cette page n’existe plus</h1><p>L’article a été retiré de la vente ou le lien est incomplet.</p><a class="bouton" href="#boutique">Voir la boutique</a></div></section>`;
 
@@ -467,7 +500,7 @@ function afficher(haut = true) {
     html = boutique('boutique');
     document.title = 'Koridjo Boutique';
   } else {
-    const pages = { accueil, panier, commande, paiement, confirmation, suivi, livraison, apropos };
+    const pages = { accueil, panier, commande, paiement, confirmation, suivi, livraison, apropos, mentions, conditions, confidentialite };
     html = pages[h] ? pages[h]() : ['boutique', 'promotions', 'nouveautes', 'arrivages'].includes(h) ? boutique(h) : perdu();
     document.title = 'Koridjo Boutique';
   }
@@ -488,6 +521,12 @@ document.addEventListener('click', async e => {
   const d = t.dataset;
   if ('cat' in d) { etat.cat = d.cat; $$('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === d.cat)); majResultats(); }
   if ('oter' in d) oterFiltre(d.oter);
+  if ('imprimer' in d) print();
+  if ('vider' in d) {
+    if (!d.sur) { d.sur = '1'; t.textContent = 'Appuyez encore pour tout effacer'; return; }
+    ['panier', 'brouillon', 'enCours', 'derniere', 'zone', 'commandes'].forEach(k => { delete memoire[k]; try { localStorage.removeItem('koridjo.' + k); } catch (x) {} });
+    afficher(); annoncer('Vos données ont été effacées de ce navigateur.');
+  }
   if ('teinte' in d) { etat.f.teinte = etat.f.teinte === d.teinte ? '' : d.teinte; $$('[data-teinte]').forEach(b => b.setAttribute('aria-pressed', b.dataset.teinte === etat.f.teinte)); majResultats(); }
   if ('replier' in d) { const o = $('#filtres').classList.toggle('ouvert'); $('.ouvreFiltres').setAttribute('aria-expanded', o); if (!o) $('.barreListe').scrollIntoView({ block: 'start' }); }
   if ('tout' in d) { etat.cat = ''; etat.f = { ...FILTRES_VIDES }; etat.q = ''; $('#q').value = ''; location.hash === '#boutique' ? afficher() : location.hash = 'boutique'; }
@@ -571,6 +610,7 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'suivre') chercherCommande();
 });
 
+$('.saut').addEventListener('click', e => { e.preventDefault(); vue.focus(); });
 addEventListener('hashchange', () => afficher());
 addEventListener('message', e => { if (e.origin === location.origin && e.data === 'boutique') location.hash = 'accueil'; });
 $('#wa').href = lienWhatsApp('Bonjour Koridjo Boutique, ');

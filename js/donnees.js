@@ -3,6 +3,20 @@ const CONTACT = {
   whatsapp: '2250103633306'
 };
 
+const ENTREPRISE = {
+  nom: 'Koridjo Boutique',
+  responsable: '',
+  forme: '',
+  adresse: '',
+  courriel: '',
+  rccm: '',
+  contribuable: '',
+  artci: '',
+  hebergeur: 'GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États Unis',
+  realisation: ['SC Project', 'https://scproject.tech/'],
+  maj: '31 décembre 2026'
+};
+
 const CATEGORIES_DEPART = [
   { id: 'electro', nom: 'Électroménager et cuisine' },
   { id: 'entretien', nom: 'Entretien et nettoyage' },
