@@ -1,6 +1,6 @@
 const vue = $('#vue');
 const fenetre = $('#fenetre');
-const ONGLETS = [['jour', 'Accueil', '<path d="M3.500 11 12 4l8.500 7v9h-6v-5.500h-5V20h-6z"/>'], ['commandes', 'Commandes', '<path d="M5 8.500h14l1 12H4z"/><path d="M8.500 11V7a3.500 3.500 0 0 1 7 0v4"/>'], ['ventes', 'Ventes', '<path d="M4 20V4M4 20h16.500M8.500 16v-4M13 16V8M17.500 16v-6"/>'], ['produits', 'Produits', '<path d="M12 3.500 20 8v8.500l-8 4.500-8-4.500V8z"/><path d="M4 8l8 4.500L20 8M12 12.500V21"/>'], ['clients', 'Clients', '<circle cx="9.500" cy="8" r="3.700"/><path d="M3 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.800.9 2.800 2.700 3 5.400"/>'], ['livraison', 'Livraison', '<path d="M3 6.500h11v10H3zM14 10h4l3 3.500v3h-7z"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/>']];
+const ONGLETS = [['jour', 'Accueil', '<path d="M3.500 11 12 4l8.500 7v9h-6v-5.500h-5V20h-6z"/>'], ['commandes', 'Commandes', '<path d="M5 8.500h14l1 12H4z"/><path d="M8.500 11V7a3.500 3.500 0 0 1 7 0v4"/>'], ['offres', 'Offres', '<path d="M3.500 12.500V4.500h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.300"/><path d="M10.500 15.500l4-2.500"/>'], ['produits', 'Produits', '<path d="M12 3.500 20 8v8.500l-8 4.500-8-4.500V8z"/><path d="M4 8l8 4.500L20 8M12 12.500V21"/>'], ['ventes', 'Ventes', '<path d="M4 20V4M4 20h16.500M8.500 16v-4M13 16V8M17.500 16v-6"/>'], ['clients', 'Clients', '<circle cx="9.500" cy="8" r="3.700"/><path d="M3 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.800.9 2.800 2.700 3 5.400"/>'], ['livraison', 'Livraison', '<path d="M3 6.500h11v10H3zM14 10h4l3 3.500v3h-7z"/><circle cx="7.500" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/>']];
 const REGLEMENTS = ['En attente', 'Payé', 'Échoué', 'Remboursé'];
 const RESERVE = ['Confirmée', 'En préparation', 'Prête à expédier', 'En livraison', 'Livrée'];
 const JOUR = 864e5;
@@ -36,6 +36,8 @@ const articles = cs => cs.reduce((s, c) => s + c.lignes.reduce((n, l) => n + l.p
 function menu() {
   const n = Magasin.commandes().filter(c => c.statut === 'Nouvelle').length;
   $('#menu').innerHTML = ONGLETS.map(([id, nom, trace]) => `<button data-onglet="${id}"${etat.onglet === id ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg><span>${nom}</span>${id === 'commandes' && n ? `<b>${n}</b>` : ''}</button>`).join('');
+  const m = $('#menu'), a = $('[aria-current]', m);
+  if (m.scrollWidth > m.clientWidth) m.scrollLeft = a.offsetLeft - (m.clientWidth - a.offsetWidth) / 2;
 }
 
 const rangCommande = c => `<button class="rang" data-commande="${esc(c.ref)}"><span><b>${esc(c.client.prenom)} ${esc(c.client.nom)}</b>${esc(c.ref)}${c.exemple ? ', exemple' : ''}</span><span>${c.lignes.map(l => `${l.q} × ${esc(l.nom)}`).join(', ')}</span><span class="prix">${argent(c.total)}</span>${pastille(c.statut)}</button>`;
@@ -291,9 +293,90 @@ function vueProduits() {
     ${tuile('', 'Valeur du stock', argent(connus.reduce((s, p) => s + stockDe(p) * prixDe(p), 0)), '', 'Au prix de vente')}
     ${tuile('', 'Stock bas', nombre(connus.filter(p => stockDe(p) <= seuilDe(p)).length), '', 'Sous le seuil d’alerte')}
   </div>
-  <div class="grilleProduits">${l.map(p => { const s = stockDe(p); const v = vendus[p.id] || 0; return `<article class="carte verre fichePro"><div class="photoPro">${visuel(p)}${pastille(etatProduit(p))}</div><h2>${esc(p.court || p.nom)}</h2><div class="ligneInfo"><span class="prix">${argent(prixDe(p))}</span><span>${nombre(v)} vendu${v > 1 ? 's' : ''}</span></div>
+  <div class="grilleProduits">${l.map(p => { const s = stockDe(p); const v = vendus[p.id] || 0; return `<article class="carte verre fichePro"><div class="photoPro">${visuel(p)}${pastille(etatProduit(p))}</div><h2>${esc(p.court || p.nom)}</h2><div class="ligneInfo"><span class="prix">${argent(prixDe(p))}${prixBarre(p)}</span><span>${nombre(v)} vendu${v > 1 ? 's' : ''}</span></div>
     <div class="niveau" ${bulle(`${p.court || p.nom}\n${s === null ? 'Stock non renseigné' : `${s} en stock`}\nAlerte à ${seuilDe(p)}`)}><i class="${s !== null && s <= seuilDe(p) ? 'bas' : ''}" style="width:${s === null ? 0 : Math.max(3, Math.min(100, s / Math.max(30, seuilDe(p) * 4) * 100))}%"></i></div>
     <div class="ligneInfo"><label class="stock">Stock<input class="court" type="number" min="0" inputmode="numeric" data-stock="${esc(p.id)}" value="${p.stock ?? ''}" placeholder="${s ?? ''}" aria-label="Stock de ${esc(p.court || p.nom)}"></label><button class="bouton contour" data-produit="${esc(p.id)}">Modifier</button></div></article>`; }).join('')}</div>`;
+}
+
+const IDEES = ['Nouvel An', 'Saint Valentin', 'Ramadan', 'Fête des Mères', 'Tabaski', 'Rentrée', 'Black Friday', 'Noël'];
+const pourHeure = d => `${pourChamp(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const quand = d => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+function resteOffre(o) {
+  const e = etatOffre(o);
+  const h = Math.ceil(Math.abs(new Date(e === 'Programmée' ? o.debut : o.fin) - Date.now()) / 36e5);
+  const t = h > 48 ? `${Math.floor(h / 24)} jours` : `${h} h`;
+  return e === 'Terminée' ? `Terminée le ${quand(o.fin)}` : e === 'Programmée' ? `Commence dans ${t}` : e === 'En pause' ? 'Les prix habituels sont affichés' : `Se termine dans ${t}`;
+}
+
+function vueOffres() {
+  const ordre = ['En cours', 'Programmée', 'En pause', 'Terminée'];
+  const l = Magasin.offres().sort((a, b) => ordre.indexOf(etatOffre(a)) - ordre.indexOf(etatOffre(b)) || new Date(a.fin) - new Date(b.fin));
+  const ventes = {};
+  Magasin.commandes().filter(c => c.statut !== 'Annulée').forEach(c => c.lignes.forEach(x => { if (x.offre) { const v = ventes[x.offre] ||= { q: 0, ca: 0 }; v.q += x.q; v.ca += x.prix * x.q; } }));
+  const ps = Magasin.produits();
+  return `<div class="haut"><div><h1>Offres</h1><p>Donnez un nom à votre événement, choisissez la remise, les dates et les produits. La boutique change les prix toute seule, au début et à la fin.</p></div><button class="bouton" data-offre="">Créer une offre</button></div>
+  ${l.length ? `<div class="grilleOffres">${l.map(o => { const e = etatOffre(o); const v = ventes[o.id] || { q: 0, ca: 0 }; const choisis = ps.filter(p => o.produits.includes(p.id)); const part = Math.max(0, Math.min(100, (Date.now() - new Date(o.debut)) / (new Date(o.fin) - new Date(o.debut)) * 100)); return `<article class="carte verre offre${e === 'Terminée' ? ' finie' : ''}"><div class="titreCarte"><h2>${esc(o.nom)}</h2><span class="pastille" data-offreetat="${esc(e)}">${esc(e)}</span></div><div class="prix">${o.taux} %</div>
+    <p>Du ${quand(o.debut)} au ${quand(o.fin)}</p><div class="niveau"><i style="width:${part}%"></i></div><p><b>${resteOffre(o)}</b></p>
+    <div class="vignettesOffre">${choisis.slice(0, 5).map(p => `<span class="mini" title="${esc(p.court || p.nom)}">${visuel(p)}</span>`).join('')}<span>${pluriel(choisis.length, 'produit')}</span></div>
+    <div class="ligneInfo"><span>${pluriel(v.q, 'vente')}</span><b>${argent(v.ca)}</b></div>
+    <div class="actes"><button class="bouton contour" data-offre="${esc(o.id)}">${e === 'Terminée' ? 'Relancer' : 'Modifier'}</button>${e === 'Terminée' ? '' : `<button class="bouton contour" data-pause="${esc(o.id)}">${o.pause ? 'Reprendre' : 'Mettre en pause'}</button>`}</div></article>`; }).join('')}</div>` : `<section class="carte verre videOffre"><h2>Votre première offre</h2><p>Partez d’un événement, vous pourrez tout changer ensuite.</p><div class="idees">${IDEES.map(n => `<button data-idee="${esc(n)}">${esc(n)}</button>`).join('')}</div></section>`}`;
+}
+
+function feuilleOffre(id, nom = '') {
+  const o = Magasin.offres().find(x => x.id === id);
+  const relance = o && etatOffre(o) === 'Terminée';
+  let debut = o && !relance ? new Date(o.debut) : new Date(Date.now() - Date.now() % 6e4);
+  let fin = o && !relance ? new Date(o.fin) : new Date(debutJour(Date.now()).getTime() + 7 * JOUR + 86340e3);
+  if (nom === 'Saint Valentin') { const a = debut.getFullYear() + (debut > new Date(debut.getFullYear(), 1, 15) ? 1 : 0); debut = new Date(a, 1, 7); fin = new Date(a, 1, 14, 23, 59); }
+  if (nom === 'Noël') { const a = debut.getFullYear() + (debut > new Date(debut.getFullYear(), 11, 26) ? 1 : 0); debut = new Date(a, 11, 15); fin = new Date(a, 11, 25, 23, 59); }
+  const cats = Magasin.categories();
+  const ps = Magasin.produits().filter(p => p.etat !== 'masque' || o?.produits.includes(p.id));
+  ouvrir(`<header><h2>${relance ? 'Relancer l’offre' : o ? 'Modifier l’offre' : 'Nouvelle offre'}</h2><button class="bouton contour" data-fermer>Fermer</button></header><form id="offre" class="grille" data-id="${esc(o?.id || '')}" novalidate>
+    ${champ('oNom', 'Nom de l’événement', o?.nom || nom, 'maxlength="40" placeholder="Saint Valentin"', '', 'plein')}
+    <div class="champ plein"><label for="oTaux">Remise en pourcentage</label><div class="tauxChoix"><input id="oTaux" type="number" min="1" max="90" inputmode="numeric" value="${o?.taux || 20}">${[10, 20, 30, 50].map(n => `<button type="button" data-taux="${n}">${n} %</button>`).join('')}</div></div>
+    ${champ('oDebut', 'Début', pourHeure(debut), 'type="datetime-local"')}${champ('oFin', 'Fin', pourHeure(fin), 'type="datetime-local"')}
+    ${champ('oMessage', 'Petit message, si vous voulez', o?.message || '', 'maxlength="120" placeholder="Pour gâter ceux que vous aimez."', 'Affiché sous le nom de l’offre dans la boutique.', 'plein')}
+    <div class="plein"><div class="titreCarte"><h2>Produits</h2><span id="oCompte"></span></div><div class="idees"><button type="button" data-lot="tous">Tous</button>${cats.filter(c => ps.some(p => p.categorie === c.id)).map(c => `<button type="button" data-lot="${esc(c.id)}">${esc(c.nom)}</button>`).join('')}<button type="button" data-lot="aucun">Aucun</button></div>
+    <div class="choixProduits">${ps.map(p => `<label class="choixProduit"><input type="checkbox" name="oProduit" value="${esc(p.id)}" data-rayonde="${esc(p.categorie)}"${o?.produits.includes(p.id) ? ' checked' : ''}${sansPrix(p) ? ' disabled' : ''}><span class="mini">${visuel(p)}</span><span><b>${esc(p.court || p.nom)}</b><span data-apercu="${esc(p.id)}"></span></span></label>`).join('')}</div></div>
+    <p class="erreur plein" id="erreurOffre" role="alert"></p>
+    <button class="bouton plein">${o && !relance ? 'Enregistrer' : 'Lancer l’offre'}</button>${o ? `<button type="button" class="lienBouton plein" data-suppoffre="${esc(o.id)}">Supprimer cette offre</button>` : ''}</form>`);
+  apercuOffre();
+}
+
+function apercuOffre() {
+  const t = Math.min(90, Math.max(0, Math.round(+$('#oTaux').value || 0)));
+  $$('[data-taux]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.taux === t));
+  $$('[data-apercu]').forEach(e => {
+    const p = Magasin.produit(e.dataset.apercu);
+    if (sansPrix(p)) { e.textContent = 'Ajoutez d’abord un prix'; return; }
+    const n = remise(p.prix, t);
+    e.innerHTML = p.promo && p.promo < n ? `${argent(p.promo)}, déjà moins cher` : `<s>${argent(p.prix)}</s> ${argent(n)}`;
+  });
+  $('#oCompte').textContent = pluriel($$('[name=oProduit]:checked').length, 'produit choisi').replace(/produit choisis$/, 'produits choisis');
+}
+
+function enregistrerOffre(f) {
+  const err = $('#erreurOffre');
+  const nom = $('#oNom').value.trim();
+  const taux = Math.round(+$('#oTaux').value);
+  const debut = new Date($('#oDebut').value), fin = new Date($('#oFin').value);
+  const produits = $$('[name=oProduit]:checked').map(i => i.value);
+  const dire = (t, id) => { err.textContent = t; $(id)?.focus(); };
+  if (!nom) return dire('Donnez un nom à l’événement.', '#oNom');
+  if (!(taux >= 1 && taux <= 90)) return dire('La remise doit être comprise entre 1 et 90 %.', '#oTaux');
+  if (isNaN(debut) || isNaN(fin)) return dire('Indiquez la date de début et la date de fin.', isNaN(debut) ? '#oDebut' : '#oFin');
+  if (fin <= debut) return dire('La fin doit venir après le début.', '#oFin');
+  if (fin <= Date.now()) return dire('La date de fin est déjà passée.', '#oFin');
+  if (!produits.length) return dire('Choisissez au moins un produit.', '[name=oProduit]');
+  const l = Magasin.offres();
+  const i = l.findIndex(o => o.id === f.dataset.id);
+  const relance = i >= 0 && etatOffre(l[i]) === 'Terminée';
+  const o = { id: i >= 0 && !relance ? l[i].id : 'o' + Date.now().toString(36), nom, taux, debut: debut.toISOString(), fin: fin.toISOString(), message: $('#oMessage').value.trim(), produits, pause: i >= 0 && !relance ? !!l[i].pause : false };
+  i >= 0 && !relance ? l.splice(i, 1, o) : l.unshift(o);
+  if (!Magasin.sauverOffres(l)) return dire('L’offre n’a pas pu être enregistrée sur cet appareil.');
+  fenetre.close(); afficher();
+  annoncer(etatOffre(o) === 'En cours' ? 'L’offre est en ligne dans la boutique.' : etatOffre(o) === 'Programmée' ? `L’offre commencera le ${quand(o.debut)}.` : 'Offre enregistrée.');
 }
 
 function vueLivraison() {
@@ -303,7 +386,7 @@ function vueLivraison() {
 
 function afficher() {
   menu();
-  vue.innerHTML = { jour: vueJour, commandes: vueCommandes, produits: vueProduits, ventes: vueVentes, clients: vueClients, livraison: vueLivraison }[etat.onglet]();
+  vue.innerHTML = { jour: vueJour, commandes: vueCommandes, produits: vueProduits, ventes: vueVentes, clients: vueClients, livraison: vueLivraison, offres: vueOffres }[etat.onglet]();
   dessinerTout();
 }
 
@@ -567,6 +650,16 @@ document.addEventListener('click', async e => {
   if ('produit' in d) feuilleProduit(d.produit);
   if ('fermer' in d) fenetre.close();
   if ('rayons' in d) feuilleRayons();
+  if ('offre' in d) feuilleOffre(d.offre);
+  if ('idee' in d) feuilleOffre('', d.idee);
+  if ('taux' in d) { $('#oTaux').value = d.taux; apercuOffre(); }
+  if ('lot' in d) { $$('[name=oProduit]:not(:disabled)').forEach(i => { if (d.lot === 'tous') i.checked = true; else if (d.lot === 'aucun') i.checked = false; else if (i.dataset.rayonde === d.lot) i.checked = true; }); apercuOffre(); }
+  if ('pause' in d) { const l = Magasin.offres(); const o = l.find(x => x.id === d.pause); o.pause = !o.pause; Magasin.sauverOffres(l); afficher(); annoncer(o.pause ? 'Offre en pause : les prix habituels sont revenus.' : 'Offre reprise.'); }
+  if ('suppoffre' in d) {
+    if (!d.sur) { d.sur = '1'; t.textContent = 'Appuyez encore pour supprimer définitivement'; return; }
+    Magasin.sauverOffres(Magasin.offres().filter(o => o.id !== d.suppoffre));
+    fenetre.close(); afficher(); annoncer('Offre supprimée.');
+  }
   if ('zoneplus' in d) feuilleZone();
   if ('exemples' in d) chargerExemples();
   if ('effacer' in d) { Magasin.sauverCommandes(Magasin.commandes().filter(c => !c.exemple)); Coffre.ecrire('exemples', 'non'); afficher(); annoncer('Exemples retirés. Vos vraies commandes restent.'); }
@@ -600,15 +693,17 @@ document.addEventListener('change', async e => {
   }
 });
 
-document.addEventListener('input', e => { if (e.target.id === 'chercheClient') { etat.client = e.target.value; $('#listeClients').innerHTML = listeClients(); } if (e.target.id === 'chercheCommande') { etat.cherche = e.target.value; $('#listeCommandes').innerHTML = listeCommandes(); } });
+document.addEventListener('input', e => { if (e.target.id === 'oTaux' || e.target.name === 'oProduit') apercuOffre(); if (e.target.id === 'chercheClient') { etat.client = e.target.value; $('#listeClients').innerHTML = listeClients(); } if (e.target.id === 'chercheCommande') { etat.cherche = e.target.value; $('#listeCommandes').innerHTML = listeCommandes(); } });
 
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'produit') enregistrerProduit();
+  if (e.target.id === 'offre') enregistrerOffre(e.target);
   if (e.target.id === 'rayon') { const n = $('#rNom').value.trim(); if (n) { Magasin.sauverCategories([...Magasin.categories(), { id: 'r' + Date.now(), nom: n }]); feuilleRayons(); annoncer('Rayon ajouté.'); } }
   if (e.target.id === 'zone') { const v = $('#zPrix').value; Magasin.sauverZones([...Magasin.zones(), (k => { const ville = $('#zNom').value.trim(); return { id: 'z' + Date.now(), nom: k ? `${ville}, ${DRAPEAUX[k][0]}` : ville, ...(k && { ville, pays: DRAPEAUX[k][0], drapeau: k }), groupe: k ? 'Autres pays' : $('#zGroupe').value, prix: v === '' ? null : +v }; })($('#zPays').value)]); fenetre.close(); afficher(); annoncer('Destination ajoutée.'); }
 });
 
+setInterval(() => { if (etat.onglet === 'offres' && !fenetre.open) { const y = scrollY; afficher(); scrollTo(0, y); } }, 60000);
 canal?.addEventListener('message', e => { if (e.data.type === 'commande') nouvelleCommande(e.data.ref); });
 if ('serviceWorker' in navigator && self === top && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (Coffre.lire('exemples', '') === '' || (Coffre.lire('exemples', '') === 'oui' && !Magasin.commandes().some(c => c.exemple))) chargerExemples(); else afficher();

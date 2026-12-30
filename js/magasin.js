@@ -56,6 +56,8 @@ const Magasin = {
     return neuves;
   },
   sauverZones: l => Coffre.ecrire('zones', l),
+  offres: () => Coffre.lire('offres', []),
+  sauverOffres: l => { const r = Coffre.ecrire('offres', l); canal?.postMessage({ type: 'offres' }); return r; },
   commandes: () => Coffre.lire('commandes', []),
   sauverCommandes: l => Coffre.ecrire('commandes', l),
   panier: () => Coffre.lire('panier', []),
@@ -107,14 +109,40 @@ const unitesDe = (p, choix = {}) => (p.options || []).reduce((n, o) => n * (o.va
 const exclu = (p, choix) => !!p.exclus?.includes((p.options || []).map(o => choix[o.nom]).join('|'));
 const rupture = p => typeof p.stock === 'number' && p.stock <= 0;
 
-function prixDe(p, choix = {}) {
+function etatOffre(o, t = Date.now()) {
+  if (t >= new Date(o.fin)) return 'Terminée';
+  if (o.pause) return 'En pause';
+  return t < new Date(o.debut) ? 'Programmée' : 'En cours';
+}
+
+const offresActives = () => Magasin.offres().filter(o => etatOffre(o) === 'En cours');
+const offreDe = p => offresActives().filter(o => o.produits.includes(p.id)).sort((a, b) => b.taux - a.taux)[0] || null;
+const remise = (prix, taux) => Math.max(5, Math.round(prix * (100 - taux) / 500) * 5);
+
+function baseDe(p, choix = {}) {
   let base = p.prix;
   for (const o of p.options || []) {
     const v = o.valeurs.find(x => x.v === choix[o.nom]);
     if (v && v.prix) base = v.prix;
   }
-  return p.promo && p.promo < base ? p.promo : base;
+  return base;
 }
+
+function prixDe(p, choix = {}) {
+  const base = baseDe(p, choix);
+  if (typeof base !== 'number') return base;
+  const o = offreDe(p);
+  return Math.min(base, p.promo || base, o ? remise(base, o.taux) : base);
+}
+
+function offreAppliquee(p, choix = {}) {
+  const base = baseDe(p, choix);
+  const o = offreDe(p);
+  return o && typeof base === 'number' && remise(base, o.taux) <= (p.promo || base) ? o : null;
+}
+
+const enPromo = p => typeof p.prix === 'number' && prixDe(p) < baseDe(p);
+const prixBarre = (p, choix) => typeof p.prix === 'number' && prixDe(p, choix) < baseDe(p, choix) ? `<s>${argent(baseDe(p, choix))}</s>` : '';
 
 function poidsDe(p, choix = {}) {
   let w = p.poids;
