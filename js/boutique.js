@@ -10,7 +10,7 @@ function annoncer(t) {
   annoncer.t = setTimeout(() => a.classList.remove('la'), 3200);
 }
 
-const visibles = () => Magasin.produits().filter(p => p.etat !== 'masque');
+const visibles = () => Magasin.produits().filter(p => p.etat !== 'masque').sort((a, b) => enVente(b) - enVente(a));
 const compter = () => { $('#compte').textContent = Magasin.panier().reduce((n, l) => n + l.q, 0) || ''; };
 const zoneChoisie = () => Magasin.zones().find(z => z.id === etat.zone && z.actif !== false) || null;
 const choixParDefaut = p => Object.fromEntries((p.options || []).map(o => [o.nom, o.valeurs[0].v]));
@@ -24,18 +24,18 @@ function selecteurZones(id) {
 
 function article(p) {
   const drapeau = !enVente(p) ? p.arrivage || 'Bientôt' : rupture(p) ? 'Rupture' : p.promo ? 'Promotion' : p.nouveau ? 'Nouveau' : '';
-  const direct = enVente(p) && !rupture(p) && !(p.options || []).length;
+  const direct = achetable(p) && !(p.options || []).length;
   return `<article class="article"><div class="carteImage"><a href="#produit-${esc(p.id)}" tabindex="-1" aria-hidden="true"><div class="image">${visuel(p)}</div></a>${drapeau ? `<span class="drapeau verre">${esc(drapeau)}</span>` : ''}${direct ? `<button class="plus" data-vite="${esc(p.id)}" aria-label="Ajouter ${esc(p.court || p.nom)} au panier">+</button>` : ''}</div>
-    <a href="#produit-${esc(p.id)}"><h3>${esc(p.court || p.nom)}</h3><div class="prix"><span>${prixDebut(p)}${argent(prixDe(p))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div></a></article>`;
+    <a href="#produit-${esc(p.id)}"><h3>${esc(p.court || p.nom)}</h3><div class="prix"><span>${sansPrix(p) ? 'Prix sur demande' : prixDebut(p) + argent(prixDe(p))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div></a></article>`;
 }
 
 const REPERES = [['machine', 16.3, 51.6, 77, 64.9], ['balai', 10.2, 64.5], ['presse', 33.7, 83.2, 58, 85.5], ['sechoir', 83, 52.8], ['organisateur', 90.3, 56.3]];
 
-const LIEUX = { electro: 'img/machine-piece.jpg', entretien: 'img/balai.jpg', maison: 'img/orga3beige.jpg', bienetre: 'img/ceinture-chambre.jpg' };
+const LIEUX = { electro: 'img/machine-piece.jpg', entretien: 'img/balai.jpg', maison: 'img/applique-dressing.jpg', bienetre: 'img/ceinture-chambre.jpg' };
 
 function rayons() {
   const l = visibles();
-  return Magasin.categories().map(c => ({ c, l: l.filter(p => p.categorie === c.id) })).filter(x => x.l.length).map(({ c, l }) => `<a class="lieu" href="#rayon-${esc(c.id)}"><span class="image"><img src="${esc(LIEUX[c.id] || imageDe(l[0]))}" alt=""></span><span><b>${esc(c.nom)}</b>${l.length} article${l.length > 1 ? 's' : ''}</span></a>`).join('');
+  return Magasin.categories().map(c => ({ c, l: l.filter(p => p.categorie === c.id) })).filter(x => x.l.length).map(({ c, l }) => `<a class="lieu" href="#rayon-${esc(c.id)}"><span class="image">${LIEUX[c.id] || imageDe(l[0]) ? `<img src="${esc(LIEUX[c.id] || imageDe(l[0]))}" alt="">` : visuel(l[0])}</span><span><b>${esc(c.nom)}</b>${l.length} article${l.length > 1 ? 's' : ''}</span></a>`).join('');
 }
 
 function ongletsAccueil() {
@@ -82,7 +82,7 @@ function dessinerDestinations() {
 }
 
 function gestes() {
-  const l = visibles().filter(p => enVente(p)).slice(0, 2);
+  const l = visibles().filter(p => achetable(p)).slice(0, 2);
   const total = l.reduce((s, p) => s + prixDe(p), 0);
   const z = Magasin.zones().find(x => x.prix !== null && x.actif !== false && !x.parKg);
   return `<ol class="gestes">
@@ -112,7 +112,7 @@ function bornes(mode) {
 function passeFiltres(p, sauf = '') {
   const f = etat.f;
   if (sauf !== 'cat' && etat.cat && p.categorie !== etat.cat) return false;
-  if (!prixPossibles(p).some(n => (f.min === null || n >= f.min) && (f.max === null || n <= f.max))) return false;
+  if ((f.min !== null || f.max !== null) && !prixPossibles(p).some(n => typeof n === 'number' && (f.min === null || n >= f.min) && (f.max === null || n <= f.max))) return false;
   if (f.promo && !p.promo) return false;
   if (f.neuf && !p.nouveau) return false;
   if (f.stock && (!enVente(p) || rupture(p))) return false;
@@ -162,7 +162,7 @@ function majResultats() {
     return;
   }
   const l = base.filter(p => passeFiltres(p));
-  if (etat.tri === 'bas') l.sort((a, b) => prixDe(a) - prixDe(b));
+  if (etat.tri === 'bas') l.sort((a, b) => (prixDe(a) ?? 1e9) - (prixDe(b) ?? 1e9));
   if (etat.tri === 'haut') l.sort((a, b) => prixDe(b) - prixDe(a));
   if (etat.tri === 'neuf') l.sort((a, b) => !!b.nouveau - !!a.nouveau);
   const f = etat.f;
@@ -207,18 +207,18 @@ function fiche(p) {
   const images = p.images || [];
   const dispo = !enVente(p) ? p.arrivage || 'Arrivage à venir' : rupture(p) ? 'En rupture de stock' : typeof p.stock === 'number' ? 'En stock' : '';
   const proches = visibles().filter(x => x.id !== p.id).sort((a, b) => (b.categorie === p.categorie) - (a.categorie === p.categorie)).slice(0, 4);
-  const ferme = !enVente(p) || rupture(p);
+  const ferme = !achetable(p);
   const cat = Magasin.categories().find(c => c.id === p.categorie);
   const liste = l => `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
+  const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${exclu(p, { ...etat.choix, [o.nom]: v.v }) && o !== p.options[0] ? ' disabled' : ''}${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
   return `<section class="bande premiere"><div class="large"><div class="fiche">
     <div class="galerie"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}${images.length > 1 || p.video ? `<div class="vignettes verre">${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}${p.video ? '<button data-video>Vidéo</button>' : ''}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
     <div class="info">${cat ? `<a class="fil" href="#rayon-${esc(cat.id)}">${esc(cat.nom)}</a>` : ''}<h1>${esc(p.nom)}</h1>
-      <div class="prix"><span>${argent(prixDe(p, etat.choix))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div>
+      <div class="prix"><span>${sansPrix(p) ? 'Prix sur demande' : argent(prixDe(p, etat.choix))}</span>${p.promo ? `<s>${argent(p.prix)}</s>` : ''}</div>
       <p>${esc(p.description)}</p>
       ${(p.options || []).map(option).join('')}
       ${dispo ? `<p><b>${esc(dispo)}</b></p>` : ''}
-      ${ferme ? `<a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(`Bonjour Koridjo Boutique, je voudrais être prévenu quand « ${p.nom} » est disponible.`)}">Me prévenir sur WhatsApp</a>` : `<div class="achat"><div class="quantite"><button type="button" data-moins aria-label="Moins">−</button><b id="qte">${etat.quantite}</b><button type="button" data-plus aria-label="Plus">+</button></div><button class="bouton" data-ajouter="${esc(p.id)}">Ajouter au panier</button></div>`}
+      ${ferme ? `<a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(enVente(p) && sansPrix(p) ? `Bonjour Koridjo Boutique, quel est le prix de « ${p.nom} » ?` : `Bonjour Koridjo Boutique, je voudrais être prévenu quand « ${p.nom} » est disponible.`)}">${enVente(p) && sansPrix(p) ? 'Demander le prix sur WhatsApp' : 'Me prévenir sur WhatsApp'}</a>` : `<div class="achat"><div class="quantite"><button type="button" data-moins aria-label="Moins">−</button><b id="qte">${etat.quantite}</b><button type="button" data-plus aria-label="Plus">+</button></div><button class="bouton" data-ajouter="${esc(p.id)}">Ajouter au panier</button></div>`}
       <div class="liens"><a class="lien" target="_blank" rel="noopener" href="${lienWhatsApp(`Bonjour Koridjo Boutique, j’ai une question sur « ${p.nom} ».`)}">Poser une question</a><button class="lien" data-partage="${esc(p.nom)}">Copier le lien</button></div>
       ${p.titreNotes && p.notes?.length ? `<div class="prudence"><h2>${esc(p.titreNotes)}</h2>${liste(p.notes)}</div>` : ''}
       <div class="plis">${p.points?.length ? `<details open><summary>Points forts</summary>${liste(p.points)}</details>` : ''}${p.specs?.length ? `<details><summary>Caractéristiques</summary><dl>${p.specs.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></details>` : ''}${!p.titreNotes && p.notes?.length ? `<details open><summary>Bon à savoir</summary>${liste(p.notes)}</details>` : ''}<details><summary>Livraison</summary><ul>${Magasin.zones().filter(z => ['abidjan', 'interieur'].includes(z.id) && z.actif !== false).map(z => `<li>${esc(z.nom)} : ${argent(z.prix)}</li>`).join('')}<li><a href="#livraison">Voir tous les tarifs, pays par pays</a></li></ul></details></div></div></div>
@@ -227,7 +227,7 @@ function fiche(p) {
 
 const cleLigne = l => l.id + JSON.stringify(l.choix);
 const detailChoix = c => Object.values(c || {}).join(', ');
-const lignesPleines = () => Magasin.panier().map(l => ({ ...l, p: Magasin.produit(l.id) })).filter(l => l.p && enVente(l.p));
+const lignesPleines = () => Magasin.panier().map(l => ({ ...l, p: Magasin.produit(l.id) })).filter(l => l.p && enVente(l.p) && !sansPrix(l.p) && !exclu(l.p, l.choix));
 const sousTotal = l => l.reduce((s, x) => s + prixDe(x.p, x.choix) * x.q, 0);
 
 function resume(l, bouton) {
@@ -277,7 +277,7 @@ function valider(f) {
   if (manque) { err.textContent = `Il manque une information : ${manque.closest('label').firstChild.textContent.trim().toLowerCase()}.`; manque.focus(); return; }
   if (d.telephone.replace(/\D/g, '').length < 8) { err.textContent = 'Le numéro de téléphone semble incomplet.'; $('#telephone').focus(); return; }
   const l = lignesPleines();
-  const trop = l.find(x => typeof x.p.stock === 'number' && l.filter(y => y.id === x.id).reduce((n, y) => n + y.q, 0) > x.p.stock);
+  const trop = l.find(x => typeof x.p.stock === 'number' && l.filter(y => y.id === x.id).reduce((n, y) => n + y.q * unitesDe(y.p, y.choix), 0) > x.p.stock);
   if (trop) { err.textContent = `Il reste ${trop.p.stock} exemplaire${trop.p.stock > 1 ? 's' : ''} de « ${trop.p.court || trop.p.nom} ». Ajustez votre panier.`; return; }
   const z = zoneChoisie();
   if (!z) { err.textContent = 'Choisissez une zone de livraison.'; return; }
@@ -286,7 +286,7 @@ function valider(f) {
     ref: reference(), date: new Date().toISOString(), statut: 'Nouvelle', reglement: 'En attente', paiement: '',
     client: { prenom: d.prenom.trim(), nom: d.nom.trim(), telephone: d.telephone.trim(), email: d.email.trim(), ville: d.ville.trim(), quartier: d.quartier.trim(), indications: d.indications.trim() },
     zone: z.nom, pays: z.pays || (z.groupe === 'Autres pays' ? z.nom : 'Côte d’Ivoire'),
-    lignes: l.map(x => ({ id: x.id, nom: x.p.court || x.p.nom, detail: detailChoix(x.choix), prix: prixDe(x.p, x.choix), cout: x.p.cout ?? null, q: x.q })),
+    lignes: l.map(x => ({ id: x.id, nom: x.p.court || x.p.nom, detail: detailChoix(x.choix), prix: prixDe(x.p, x.choix), cout: x.p.cout ?? null, q: x.q, u: unitesDe(x.p, x.choix) })),
     livraison: frais, total: sousTotal(l) + (frais || 0)
   };
   c.historique = [[c.date, 'Nouvelle']];
@@ -450,6 +450,8 @@ document.addEventListener('click', async e => {
   }
   if ('option' in d) {
     etat.choix[d.option] = d.valeur;
+    const px = Magasin.produit(location.hash.slice(9));
+    if (px && exclu(px, etat.choix)) px.options.slice(1).forEach(o => { const b = o.valeurs.find(v => !exclu(px, { ...etat.choix, [o.nom]: v.v })); if (b && exclu(px, etat.choix)) etat.choix[o.nom] = b.v; });
     const p = Magasin.produit(location.hash.slice(9));
     const v = p.options.find(o => o.nom === d.option).valeurs.find(x => x.v === d.valeur);
     etat.image = Math.max(0, (p.images || []).indexOf(imageDe(p, etat.choix)));

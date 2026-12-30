@@ -23,13 +23,23 @@ const Coffre = {
 const canal = 'BroadcastChannel' in window ? new BroadcastChannel('koridjo') : null;
 
 const Magasin = {
-  produits: () => Coffre.lire('produits', PRODUITS_DEPART).map(x => {
+  catalogue() {
+    const l = Coffre.lire('produits', null);
+    if (!l) return PRODUITS_DEPART;
+    if (Coffre.lire('catalogue', 1) >= VERSION_CATALOGUE) return l;
+    const dispo = l.map(p => {
+      const d = PRODUITS_DEPART.find(x => x.id === p.id);
+      return d?.etat === 'arrivage' && !p.etat ? { ...p, etat: d.etat, arrivage: d.arrivage } : p;
+    });
+    return [...dispo, ...PRODUITS_DEPART.filter(d => AJOUTS.includes(d.id) && !l.some(p => p.id === d.id))];
+  },
+  produits: () => Magasin.catalogue().map(x => {
     const p = ANCIENS_RAYONS[x.categorie] ? { ...x, categorie: ANCIENS_RAYONS[x.categorie] } : x;
     const d = p.dessin && !p.images?.length && PRODUITS_DEPART.find(y => y.id === p.id);
     return d ? { ...p, images: d.images, combinaisons: d.combinaisons, options: d.options, rendu: true } : p;
   }),
   produit: id => Magasin.produits().find(p => p.id === id),
-  sauverProduits: l => Coffre.ecrire('produits', l),
+  sauverProduits: l => { Coffre.ecrire('catalogue', VERSION_CATALOGUE); return Coffre.ecrire('produits', l); },
   categories: () => {
     const l = Coffre.lire('categories', CATEGORIES_DEPART);
     return l.some(c => ANCIENS_RAYONS[c.id]) ? [...CATEGORIES_DEPART, ...l.filter(c => !ANCIENS_RAYONS[c.id] && !CATEGORIES_DEPART.some(d => d.id === c.id))] : l;
@@ -91,6 +101,10 @@ const nombre = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\
 const argent = n => n === null || n === undefined ? 'À confirmer' : nombre(n) + '\u00a0F';
 const sansAccent = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const enVente = p => (p.etat || 'vente') === 'vente';
+const sansPrix = p => typeof p.prix !== 'number';
+const achetable = p => enVente(p) && !rupture(p) && !sansPrix(p);
+const unitesDe = (p, choix = {}) => (p.options || []).reduce((n, o) => n * (o.valeurs.find(v => v.v === choix[o.nom])?.unites || 1), 1);
+const exclu = (p, choix) => !!p.exclus?.includes((p.options || []).map(o => choix[o.nom]).join('|'));
 const rupture = p => typeof p.stock === 'number' && p.stock <= 0;
 
 function prixDe(p, choix = {}) {

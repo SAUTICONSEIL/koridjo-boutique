@@ -331,7 +331,7 @@ function feuilleCommande(ref) {
 
 function bougerStock(c, sens) {
   const l = Magasin.produits();
-  c.lignes.forEach(x => { const p = l.find(y => y.id === x.id); if (p && typeof p.stock === 'number') p.stock = p.stock + sens * x.q; });
+  c.lignes.forEach(x => { const p = l.find(y => y.id === x.id); if (p && typeof p.stock === 'number') p.stock = p.stock + sens * x.q * (x.u || 1); });
   Magasin.sauverProduits(l);
 }
 
@@ -341,7 +341,7 @@ function changerStatut(ref, s) {
   if (c.statut === s) return;
   const reserver = RESERVE.includes(s);
   if (reserver && !c.reserve && !c.exemple) {
-    const manque = c.lignes.find(l => { const p = Magasin.produit(l.id); return p && typeof p.stock === 'number' && p.stock < c.lignes.filter(y => y.id === l.id).reduce((n, y) => n + y.q, 0); });
+    const manque = c.lignes.find(l => { const p = Magasin.produit(l.id); return p && typeof p.stock === 'number' && p.stock < c.lignes.filter(y => y.id === l.id).reduce((n, y) => n + y.q * (y.u || 1), 0); });
     if (manque) { annoncer(`Stock insuffisant pour ${manque.nom}.`); feuilleCommande(ref); return; }
     bougerStock(c, -1);
     c.reserve = true;

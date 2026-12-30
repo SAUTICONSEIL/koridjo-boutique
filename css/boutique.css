@@ -347,3 +347,7 @@ h2{font-size:clamp(28px,3.1vw,46px)}
 @media(max-width:380px){.villes .aDrapeau{flex-direction:column;align-items:flex-start;gap:6px;padding:10px}}
 .bordereau b:not(.prix){display:flex;align-items:center}
 @media(max-width:480px){.bordereau{grid-template-columns:minmax(0,1fr)}}
+.article .image .initiale,.scene .initiale{align-content:center;gap:12px;background:var(--ivoire)}.article .initiale::after,.scene .initiale::after{content:"Photo à venir";font:400 15px/1.3 Madefor,sans-serif}
+.choix button:disabled{opacity:.3;cursor:not-allowed}
+.article .image img,.scene>img{background:#fff}
+.article a{text-decoration:none}.lieu .initiale{min-height:0;font-size:22px}
