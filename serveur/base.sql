@@ -94,6 +94,9 @@ declare
   offre_id text;
   detail text;
   combinaison text;
+  cle_stock text;
+  suivi text;
+  reste integer;
   cle text;
   poids numeric;
   kilos numeric := 0;
@@ -146,6 +149,7 @@ begin
     unites := 1;
     detail := null;
     combinaison := null;
+    cle_stock := null;
     for o in select * from jsonb_array_elements(coalesce(nullif(art->'options', 'null'), '[]')) loop
       v := null;
       select e into v from jsonb_array_elements(o->'valeurs') e where e->>'v' = choix->>(o->>'nom') limit 1;
@@ -153,6 +157,7 @@ begin
       if coalesce((v->>'prix')::numeric, 0) > 0 then base := (v->>'prix')::numeric; end if;
       if coalesce((v->>'poids')::numeric, 0) > 0 then poids := (v->>'poids')::numeric; end if;
       unites := unites * greatest(1, coalesce((v->>'unites')::integer, 1));
+      if not exists (select 1 from jsonb_array_elements(o->'valeurs') e where e->>'unites' is not null) then cle_stock := concat_ws('|', cle_stock, v->>'v'); end if;
       detail := concat_ws(', ', detail, v->>'v');
       combinaison := concat_ws('|', combinaison, v->>'v');
     end loop;
@@ -169,9 +174,15 @@ begin
       if reduit <= prix then prix := reduit; offre_id := offre.id; end if;
     end if;
 
-    besoins := jsonb_set(besoins, array[x->>'id'], to_jsonb(coalesce((besoins->>(x->>'id'))::integer, 0) + q * unites));
-    if jsonb_typeof(art->'stock') = 'number' and (art->>'stock')::integer < (besoins->>(x->>'id'))::integer then
-      return jsonb_build_object('erreur', 'stock', 'id', x->>'id', 'reste', greatest(0, (art->>'stock')::integer));
+    suivi := x->>'id';
+    reste := case when jsonb_typeof(art->'stock') = 'number' then (art->>'stock')::integer end;
+    if jsonb_typeof(art->'stocks') = 'object' then
+      suivi := concat_ws('|', suivi, cle_stock);
+      reste := coalesce((art->'stocks'->>coalesce(cle_stock, ''))::integer, 0);
+    end if;
+    besoins := jsonb_set(besoins, array[suivi], to_jsonb(coalesce((besoins->>suivi)::integer, 0) + q * unites));
+    if reste < (besoins->>suivi)::integer then
+      return jsonb_build_object('erreur', 'stock', 'id', x->>'id', 'reste', greatest(0, reste));
     end if;
     if poids is null then poids_connu := false; else kilos := kilos + poids * q; end if;
     total := total + prix * q;

@@ -13,7 +13,7 @@ function annoncer(t) {
 const visibles = () => Magasin.produits().filter(p => p.etat !== 'masque').sort((a, b) => enVente(b) - enVente(a));
 const compter = () => { $('#compte').textContent = Magasin.panier().reduce((n, l) => n + l.q, 0) || ''; };
 const zoneChoisie = () => Magasin.zones().find(z => z.id === etat.zone && z.actif !== false) || null;
-const choixParDefaut = p => Object.fromEntries((p.options || []).map(o => [o.nom, o.valeurs[0].v]));
+const choixParDefaut = p => { const l = combinaisonsDe(p); return l.find(c => restantDe(p, c) !== 0) || l[0] || {}; };
 const prixDebut = p => (p.options || []).some(o => o.valeurs.some(v => v.prix)) ? 'dès ' : '';
 
 function selecteurZones(id) {
@@ -239,12 +239,15 @@ function oterFiltre(c) {
 function fiche(p) {
   if (!p || p.etat === 'masque') return perdu();
   const images = p.images || [];
-  const dispo = !enVente(p) ? p.arrivage || 'Arrivage à venir' : rupture(p) ? 'En rupture de stock' : typeof p.stock === 'number' ? 'En stock' : '';
+  const fini = !!p.stocks && !rupture(p) && restantDe(p, etat.choix) === 0;
+  const teinteFinie = fini ? cleStock(p, etat.choix).split('|').join(', ') : '';
+  const dispo = !enVente(p) ? p.arrivage || 'Arrivage à venir' : rupture(p) ? 'En rupture de stock' : fini ? `${teinteFinie} : épuisé pour le moment` : typeof p.stock === 'number' ? 'En stock' : '';
   const proches = visibles().filter(x => x.id !== p.id).sort((a, b) => (b.categorie === p.categorie) - (a.categorie === p.categorie)).slice(0, 4);
-  const ferme = !achetable(p);
+  const ferme = !achetable(p) || fini;
   const cat = Magasin.categories().find(c => c.id === p.categorie);
   const liste = l => `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${exclu(p, { ...etat.choix, [o.nom]: v.v }) && o !== p.options[0] ? ' disabled' : ''}${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
+  const vide = (o, v) => !!p.stocks && enVente(p) && restantDe(p, { ...etat.choix, [o.nom]: v.v }) === 0;
+  const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${vide(o, v) ? ' class="fini"' : ''}${exclu(p, { ...etat.choix, [o.nom]: v.v }) && o !== p.options[0] ? ' disabled' : ''}${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}${vide(o, v) ? ', épuisé' : ''}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
   return `<section class="bande premiere"><div class="large"><div class="fiche">
     <div class="galerie"><div class="vues${images.length > 1 || videosDe(p).length ? ' aVignettes' : ''}"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}</div>${images.length > 1 || videosDe(p).length ? `<div class="vignettes" role="group" aria-label="Photos et vidéos">${videosDe(p).map((v, i) => `<button class="vignetteVideo" data-video="${i}" aria-pressed="false" aria-label="Voir la vidéo${videosDe(p).length > 1 ? ' ' + (i + 1) : ''}">${v.image ? `<img src="${esc(v.image)}" alt="">` : ''}</button>`).join('')}${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
     <div class="info">${cat ? `<a class="fil" href="#rayon-${esc(cat.id)}">${esc(cat.nom)}</a>` : ''}<h1>${esc(p.nom)}</h1>
@@ -253,7 +256,7 @@ function fiche(p) {
       <p>${esc(p.description)}</p>
       ${(p.options || []).map(option).join('')}
       ${dispo ? `<p><b>${esc(dispo)}</b></p>` : ''}
-      ${ferme ? `<a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(enVente(p) && sansPrix(p) ? `Bonjour Koridjo Boutique, quel est le prix de « ${p.nom} » ?` : `Bonjour Koridjo Boutique, je voudrais être prévenu quand « ${p.nom} » est disponible.`)}">${enVente(p) && sansPrix(p) ? 'Demander le prix sur WhatsApp' : 'Me prévenir sur WhatsApp'}</a>` : `<div class="achat"><div class="quantite"><button type="button" data-moins aria-label="Moins">−</button><b id="qte">${etat.quantite}</b><button type="button" data-plus aria-label="Plus">+</button></div><button class="bouton" data-ajouter="${esc(p.id)}">Ajouter au panier</button></div>`}
+      ${ferme ? `<a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(enVente(p) && sansPrix(p) ? `Bonjour Koridjo Boutique, quel est le prix de « ${p.nom} » ?` : `Bonjour Koridjo Boutique, je voudrais être prévenu quand « ${p.nom}${teinteFinie ? ', ' + teinteFinie : ''} » est disponible.`)}">${enVente(p) && sansPrix(p) ? 'Demander le prix sur WhatsApp' : 'Me prévenir sur WhatsApp'}</a>` : `<div class="achat"><div class="quantite"><button type="button" data-moins aria-label="Moins">−</button><b id="qte">${etat.quantite}</b><button type="button" data-plus aria-label="Plus">+</button></div><button class="bouton" data-ajouter="${esc(p.id)}">Ajouter au panier</button></div>`}
       <div class="liens"><a class="lien" target="_blank" rel="noopener" href="${lienWhatsApp(`Bonjour Koridjo Boutique, j’ai une question sur « ${p.nom} ».`)}">Poser une question</a><button class="lien" data-partage="${esc(p.nom)}">Copier le lien</button></div>
       ${p.titreNotes && p.notes?.length ? `<div class="prudence"><h2>${esc(p.titreNotes)}</h2>${liste(p.notes)}</div>` : ''}
       <div class="plis">${p.points?.length ? `<details open><summary>Points forts</summary>${liste(p.points)}</details>` : ''}${p.specs?.length ? `<details><summary>Caractéristiques</summary><dl>${p.specs.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></details>` : ''}${!p.titreNotes && p.notes?.length ? `<details open><summary>Bon à savoir</summary>${liste(p.notes)}</details>` : ''}<details><summary>Livraison</summary><ul>${Magasin.zones().filter(z => ['abidjan', 'interieur'].includes(z.id) && z.actif !== false).map(z => `<li>${esc(z.nom)} : ${argent(z.prix)}</li>`).join('')}<li><a href="#livraison">Voir tous les tarifs, pays par pays</a></li></ul></details></div></div></div>
@@ -262,7 +265,7 @@ function fiche(p) {
 
 const cleLigne = l => l.id + JSON.stringify(l.choix);
 const detailChoix = c => Object.values(c || {}).join(', ');
-const lignesPleines = () => Magasin.panier().map(l => ({ ...l, p: Magasin.produit(l.id) })).filter(l => l.p && enVente(l.p) && !sansPrix(l.p) && !exclu(l.p, l.choix));
+const lignesPleines = () => Magasin.panier().map(l => ({ ...l, p: Magasin.produit(l.id) })).filter(l => l.p && enVente(l.p) && !sansPrix(l.p) && choixValide(l.p, l.choix));
 const sousTotal = l => l.reduce((s, x) => s + prixDe(x.p, x.choix) * x.q, 0);
 
 function resume(l, bouton) {
@@ -313,8 +316,8 @@ function valider(f) {
   if (manque) { err.textContent = `Il manque une information : ${manque.closest('label').firstChild.textContent.trim().toLowerCase()}.`; manque.focus(); return; }
   if (d.telephone.replace(/\D/g, '').length < 8) { err.textContent = 'Le numéro de téléphone semble incomplet.'; $('#telephone').focus(); return; }
   const l = lignesPleines();
-  const trop = l.find(x => typeof x.p.stock === 'number' && l.filter(y => y.id === x.id).reduce((n, y) => n + y.q * unitesDe(y.p, y.choix), 0) > x.p.stock);
-  if (trop) { err.textContent = `Il reste ${trop.p.stock} exemplaire${trop.p.stock > 1 ? 's' : ''} de « ${trop.p.court || trop.p.nom} ». Ajustez votre panier.`; return; }
+  const trop = l.find(x => restantDe(x.p, x.choix) !== null && demandeDe(x.p, l, x.choix) > restantDe(x.p, x.choix));
+  if (trop) { const n = restantDe(trop.p, trop.choix); err.textContent = `${n ? `Il reste ${n} exemplaire${n > 1 ? 's' : ''} de` : 'Il ne reste plus de'} « ${libelleStock(trop.p, trop.choix)} ». Ajustez votre panier.`; return; }
   const z = zoneChoisie();
   if (!z) { err.textContent = 'Choisissez une zone de livraison.'; return; }
   const frais = fraisLivraison(z, l).montant;

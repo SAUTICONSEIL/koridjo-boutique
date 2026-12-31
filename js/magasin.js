@@ -114,6 +114,13 @@ const achetable = p => enVente(p) && !rupture(p) && !sansPrix(p);
 const unitesDe = (p, choix = {}) => (p.options || []).reduce((n, o) => n * (o.valeurs.find(v => v.v === choix[o.nom])?.unites || 1), 1);
 const exclu = (p, choix) => !!p.exclus?.includes((p.options || []).map(o => choix[o.nom]).join('|'));
 const rupture = p => typeof p.stock === 'number' && p.stock <= 0;
+const combinaisonsDe = p => (p.options || []).reduce((l, o) => l.flatMap(c => o.valeurs.map(v => ({ ...c, [o.nom]: v.v }))), [{}]).filter(c => !exclu(p, c));
+const cleStock = (p, choix = {}) => (p.options || []).filter(o => !o.valeurs.some(v => v.unites)).map(o => choix[o.nom]).join('|');
+const restantDe = (p, choix) => p.stocks ? Math.max(0, p.stocks[cleStock(p, choix)] ?? 0) : typeof p.stock === 'number' ? Math.max(0, p.stock) : null;
+const choixValide = (p, choix = {}) => (p.options || []).every(o => o.valeurs.some(v => v.v === choix[o.nom])) && !exclu(p, choix);
+const choixDeLigne = (p, l) => l.choix || combinaisonsDe(p).find(c => Object.values(c).join(', ') === (l.detail || '')) || {};
+const demandeDe = (p, lignes, choix) => lignes.filter(l => l.id === p.id && (!p.stocks || cleStock(p, choixDeLigne(p, l)) === cleStock(p, choix))).reduce((n, l) => n + l.q * (l.u || unitesDe(p, choixDeLigne(p, l))), 0);
+const libelleStock = (p, choix) => [p.court || p.nom, ...(p.stocks ? cleStock(p, choix).split('|') : [])].join(', ');
 
 const videosDe = p => p.videos?.length ? p.videos : p.video ? [{ src: typeof p.video === 'string' ? p.video : 'local:' + p.id, image: '' }] : [];
 const sourceVideo = async s => {

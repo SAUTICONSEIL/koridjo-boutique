@@ -69,6 +69,7 @@ const enExemple = () => Coffre.lire('exemples', '') === 'oui';
 const STOCK_EXEMPLE = { machine: 14, balai: 32, presse: 3, organisateur: 21, ceinture: 9, sechoir: 2 };
 const stockDe = p => typeof p.stock === 'number' ? p.stock : enExemple() ? STOCK_EXEMPLE[p.id] ?? null : null;
 const seuilDe = p => p.seuil ?? 3;
+const plusBas = p => p.stocks ? Object.entries(p.stocks).sort((a, z) => a[1] - z[1])[0] || ['', 0] : ['', stockDe(p)];
 const pluriel = (n, mot) => `${nombre(n)} ${mot}${n > 1 ? 's' : ''}`;
 const bandeau = () => enExemple() ? '<div class="bandeau verre"><span>Chiffres d’exemple, pour découvrir votre espace.</span><button class="lienBouton" data-effacer>Repartir de zéro</button></div>' : Magasin.commandes().length ? '' : '<div class="bandeau verre"><span>Vos commandes apparaîtront ici dès la première vente.</span><button class="lienBouton" data-exemples>Voir avec des exemples</button></div>';
 
@@ -172,7 +173,7 @@ function vueJour() {
   const gain = c => benefice([c]).total;
   const faire = d.tout.filter(c => STATUTS.indexOf(c.statut) < 5);
   const ps = Magasin.produits();
-  const bas = ps.filter(p => enVente(p) && stockDe(p) !== null).sort((a, z) => stockDe(a) - stockDe(z)).slice(0, 6);
+  const bas = ps.filter(p => enVente(p) && stockDe(p) !== null).sort((a, z) => plusBas(a)[1] - plusBas(z)[1]).slice(0, 6);
   const debutMois = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const caMois = articles(d.tout.filter(c => c.t >= debutMois).filter(encaisse));
   const objectif = Coffre.lire('objectif', null) || (enExemple() ? 1500000 : null);
@@ -197,7 +198,7 @@ function vueJour() {
     <section class="carte verre l4"><div class="titreCarte"><h2>Moyens de paiement</h2></div>${anneauPaiements('gPay', d.payees)}</section>
     <section class="carte verre l4"><div class="titreCarte"><h2>Quand on commande</h2></div>${chaleur(d.dans)}</section>
     <section class="carte verre l4"><div class="titreCarte"><h2>Où l’on livre</h2></div>${barres(trier(cumuler(d.payees, c => [[c.client.ville, somme(c)]])).slice(0, 7))}</section>
-    <section class="carte verre l6"><div class="titreCarte"><h2>État des stocks</h2><button class="lienBouton" data-onglet="produits">Tous les produits</button></div><div class="tableau">${bas.length ? bas.map(p => `<button class="rang rangStock" data-produit="${esc(p.id)}"><span class="mini">${visuel(p)}</span><b>${esc(p.court || p.nom)}</b><span>${stockDe(p) ? `Il en reste ${stockDe(p)}` : 'Épuisé'}</span>${pastille(!stockDe(p) ? 'Rupture' : stockDe(p) <= seuilDe(p) ? 'À réapprovisionner' : 'Suffisant')}</button>`).join('') : `<p class="reste">Renseignez vos quantités dans Produits pour être prévenu à temps.</p>`}</div></section>
+    <section class="carte verre l6"><div class="titreCarte"><h2>État des stocks</h2><button class="lienBouton" data-onglet="produits">Tous les produits</button></div><div class="tableau">${bas.length ? bas.map(p => `<button class="rang rangStock" data-produit="${esc(p.id)}"><span class="mini">${visuel(p)}</span><b>${esc(p.court || p.nom)}</b><span>${plusBas(p)[0] ? esc(plusBas(p)[0].split('|').join(', ')) + ' : ' : ''}${plusBas(p)[1] > 0 ? `${plusBas(p)[0] ? '' : 'Il en reste '}${plusBas(p)[1]}` : 'épuisé'}</span>${pastille(plusBas(p)[1] <= 0 ? 'Rupture' : plusBas(p)[1] <= seuilDe(p) ? 'À réapprovisionner' : 'Suffisant')}</button>`).join('') : `<p class="reste">Renseignez vos quantités dans Produits pour être prévenu à temps.</p>`}</div></section>
     <section class="carte verre l6"><div class="titreCarte"><h2>Activité récente</h2></div><ol class="fil">${recents.map(([t, s, c]) => `<li><button data-commande="${esc(c.ref)}"><b>${esc(s)}</b><span>${esc(c.client.prenom)} ${esc(c.client.nom)}, ${argent(c.total)}</span><time>${dateCourte(t)}</time></button></li>`).join('') || '<li class="reste">Aucune activité.</li>'}</ol></section>
   </div>${Serveur.actif ? `<div class="compte"><span>Connecté avec ${esc(Serveur.session?.courriel)}</span><button class="lienBouton" data-motdepasse>Changer mon mot de passe</button><button class="lienBouton" data-sortir>Se déconnecter</button></div>` : ''}`;
 }
@@ -291,11 +292,11 @@ function vueProduits() {
     ${tuile('', 'En vente', nombre(l.filter(p => enVente(p)).length), '', `${pluriel(l.filter(p => p.etat === 'arrivage').length, 'arrivage')} à venir`, null, '', true)}
     ${tuile('', 'Pièces en stock', nombre(connus.reduce((s, p) => s + stockDe(p), 0)), '', connus.length < l.length ? `Renseigné pour ${connus.length} sur ${l.length}` : 'Tous rayons confondus')}
     ${tuile('', 'Valeur du stock', argent(connus.reduce((s, p) => s + stockDe(p) * prixDe(p), 0)), '', 'Au prix de vente')}
-    ${tuile('', 'Stock bas', nombre(connus.filter(p => stockDe(p) <= seuilDe(p)).length), '', 'Sous le seuil d’alerte')}
+    ${tuile('', 'Stock bas', nombre(connus.filter(p => plusBas(p)[1] <= seuilDe(p)).length), '', 'Sous le seuil d’alerte')}
   </div>
   <div class="grilleProduits">${l.map(p => { const s = stockDe(p); const v = vendus[p.id] || 0; return `<article class="carte verre fichePro"><div class="photoPro">${visuel(p)}${pastille(etatProduit(p))}</div><h2>${esc(p.court || p.nom)}</h2><div class="ligneInfo"><span class="prix">${argent(prixDe(p))}${prixBarre(p)}</span><span>${nombre(v)} vendu${v > 1 ? 's' : ''}</span></div>
     <div class="niveau" ${bulle(`${p.court || p.nom}\n${s === null ? 'Stock non renseigné' : `${s} en stock`}\nAlerte à ${seuilDe(p)}`)}><i class="${s !== null && s <= seuilDe(p) ? 'bas' : ''}" style="width:${s === null ? 0 : Math.max(3, Math.min(100, s / Math.max(30, seuilDe(p) * 4) * 100))}%"></i></div>
-    <div class="ligneInfo"><label class="stock">Stock<input class="court" type="number" min="0" inputmode="numeric" data-stock="${esc(p.id)}" value="${p.stock ?? ''}" placeholder="${s ?? ''}" aria-label="Stock de ${esc(p.court || p.nom)}"></label><button class="bouton contour" data-produit="${esc(p.id)}">Modifier</button></div></article>`; }).join('')}</div>`;
+    ${p.stocks ? `<ul class="parTeinte">${Object.entries(p.stocks).map(([k, n]) => `<li${n <= 0 ? ' class="fini"' : ''}>${esc(k.split('|').join(', '))} <b>${n > 0 ? nombre(n) : 'épuisé'}</b></li>`).join('')}</ul>` : ''}<div class="ligneInfo">${p.stocks ? `<span>${nombre(p.stock)} en stock</span>` : `<label class="stock">Stock<input class="court" type="number" min="0" inputmode="numeric" data-stock="${esc(p.id)}" value="${p.stock ?? ''}" placeholder="${s ?? ''}" aria-label="Stock de ${esc(p.court || p.nom)}"></label>`}<button class="bouton contour" data-produit="${esc(p.id)}">Modifier</button></div></article>`; }).join('')}</div>`;
 }
 
 const IDEES = ['Nouvel An', 'Saint Valentin', 'Ramadan', 'Fête des Mères', 'Tabaski', 'Rentrée', 'Black Friday', 'Noël'];
@@ -438,7 +439,17 @@ function feuilleCommande(ref) {
 
 function bougerStock(c, sens) {
   const l = Magasin.produits();
-  c.lignes.forEach(x => { const p = l.find(y => y.id === x.id); if (p && typeof p.stock === 'number') p.stock = p.stock + sens * x.q * (x.u || 1); });
+  c.lignes.forEach(x => {
+    const p = l.find(y => y.id === x.id);
+    if (!p || typeof p.stock !== 'number') return;
+    const n = sens * x.q * (x.u || 1);
+    if (p.stocks) {
+      const k = cleStock(p, choixDeLigne(p, x));
+      if (!(k in p.stocks)) return;
+      p.stocks[k] += n;
+    }
+    p.stock += n;
+  });
   Magasin.sauverProduits(l);
 }
 
@@ -448,8 +459,8 @@ function changerStatut(ref, s) {
   if (c.statut === s) return;
   const reserver = RESERVE.includes(s);
   if (reserver && !c.reserve && !c.exemple) {
-    const manque = c.lignes.find(l => { const p = Magasin.produit(l.id); return p && typeof p.stock === 'number' && p.stock < c.lignes.filter(y => y.id === l.id).reduce((n, y) => n + y.q * (y.u || 1), 0); });
-    if (manque) { annoncer(`Stock insuffisant pour ${manque.nom}.`); feuilleCommande(ref); return; }
+    const manque = c.lignes.find(l => { const p = Magasin.produit(l.id); if (!p) return false; const k = choixDeLigne(p, l); return restantDe(p, k) !== null && restantDe(p, k) < demandeDe(p, c.lignes, k); });
+    if (manque) { annoncer(`Stock insuffisant pour ${manque.nom}${manque.detail ? ', ' + manque.detail : ''}.`); feuilleCommande(ref); return; }
     bougerStock(c, -1);
     c.reserve = true;
   }
@@ -487,6 +498,7 @@ function feuilleProduit(id) {
   ${champ('pPoids', 'Poids en kg', p.poids, 'type="number" min="0" step="0.01" inputmode="decimal"', 'Sert à la livraison au kilo.')}
   ${champ('pStock', 'Quantité en stock', p.stock, 'type="number" min="0" inputmode="numeric"')}
   ${champ('pSeuil', 'Prévenir quand il en reste', p.seuil ?? 3, 'type="number" min="0" inputmode="numeric"')}
+  <div class="plein champ" id="variantes"></div>
   ${champ('pAccroche', 'Phrase courte', p.accroche, '', '', 'plein')}
   ${zoneTexte('pDescription', 'Description', p.description)}
   ${zoneTexte('pPoints', 'Points forts', (p.points || []).join('\n'), 'Un par ligne.')}
@@ -500,10 +512,65 @@ function feuilleProduit(id) {
   ${id ? `<button class="bouton contour plein" type="button" data-supprimer="${esc(id)}">Supprimer le produit</button>` : ''}</form>`);
   dessinerPhotos();
   dessinerFilms();
+  preparerVariantes();
 }
 
 function dessinerPhotos() {
   $('#photos').innerHTML = (brouillon.images || []).map((s, i) => `<figure><img src="${esc(s)}" alt="Photo ${i + 1}"><button type="button" data-oter="${i}">Enlever</button></figure>`).join('');
+}
+
+let variantes = null;
+
+function preparerVariantes() {
+  const o = brouillon.options || [];
+  const libre = !o.length || (o.length === 1 && sansAccent(o[0].nom) === 'couleur' && !o[0].valeurs.some(v => v.unites));
+  const cles = libre ? [] : [...new Set(combinaisonsDe(brouillon).map(c => cleStock(brouillon, c)))].filter(Boolean);
+  variantes = { libre, lignes: libre ? (o[0]?.valeurs || []).map(v => ({ ...v, q: brouillon.stocks?.[v.v] ?? '' })) : cles.map(k => ({ v: k, q: brouillon.stocks?.[k] ?? '' })) };
+  dessinerVariantes();
+}
+
+function dessinerVariantes() {
+  const { libre, lignes } = variantes;
+  const zone = $('#variantes');
+  zone.hidden = !libre && !lignes.length;
+  const quantite = (x, i) => `<label>Quantité<input type="number" min="0" inputmode="numeric" data-vq="${i}" value="${x.q}"></label>`;
+  zone.innerHTML = `<h3>${libre ? 'Couleurs et quantités' : 'Quantité par choix'}</h3><p>${libre ? 'Une ligne par couleur. Le stock total se calcule tout seul.' : 'Remplissez chaque ligne. Le stock total se calcule tout seul.'}</p>
+  ${lignes.map((x, i) => libre ? `<div class="variante"><label class="teinteV">Teinte<input type="color" data-vteinte="${i}" value="${esc(x.teinte || '#4A1C08')}"></label><label class="nomV">Couleur<input data-vnom="${i}" value="${esc(x.v)}" maxlength="30" placeholder="Rouge"></label>${quantite(x, i)}<label>Photo<select data-vphoto="${i}"><option value="">Aucune</option>${(brouillon.images || []).map((s, n) => `<option value="${n}"${s === x.image ? ' selected' : ''}>Photo ${n + 1}</option>`).join('')}</select></label><button class="bouton contour" type="button" data-votera="${i}" aria-label="Enlever ${esc(x.v || 'cette couleur')}">Enlever</button></div>` : `<div class="variante simple"><b>${esc(x.v.split('|').join(', '))}</b>${quantite(x, i)}</div>`).join('')}
+  ${libre ? '<button class="bouton contour" type="button" data-vajouter>Ajouter une couleur</button>' : ''}`;
+  totalVariantes();
+}
+
+function lireVariantes() {
+  variantes.lignes.forEach((x, i) => {
+    const lu = n => $(`[data-${n}="${i}"]`)?.value;
+    x.q = lu('vq') === '' ? '' : Math.max(0, Math.floor(+lu('vq') || 0));
+    if (!variantes.libre) return;
+    x.v = lu('vnom').replace(/[|,]/g, ' ').replace(/\s+/g, ' ').trim();
+    x.teinte = lu('vteinte');
+    const n = lu('vphoto');
+    if (n === '') delete x.image; else x.image = brouillon.images[+n];
+  });
+}
+
+function totalVariantes() {
+  const l = variantes.lignes.filter(x => x.q !== '');
+  const c = $('#pStock');
+  if (l.length) c.value = l.reduce((n, x) => n + x.q, 0);
+  c.readOnly = !!l.length;
+}
+
+function rangerVariantes(p) {
+  const { libre, lignes } = variantes;
+  if (libre) {
+    if (lignes.some(x => !x.v)) return 'Donnez un nom à chaque couleur, ou enlevez la ligne vide.';
+    if (new Set(lignes.map(x => sansAccent(x.v))).size < lignes.length) return 'Deux couleurs portent le même nom.';
+  }
+  const pleines = lignes.filter(x => x.q !== '').length;
+  if (pleines && pleines < lignes.length) return 'Indiquez la quantité de chaque ligne, avec 0 si elle est épuisée, ou laissez les toutes vides.';
+  if (libre) p.options = lignes.length ? [{ nom: p.options?.[0]?.nom || 'Couleur', valeurs: lignes.map(({ q, ...x }) => x) }] : [];
+  delete p.stocks;
+  if (pleines) { p.stocks = Object.fromEntries(lignes.map(x => [x.v, x.q])); p.stock = lignes.reduce((n, x) => n + x.q, 0); }
+  return '';
 }
 
 function dessinerFilms() {
@@ -575,6 +642,9 @@ async function enregistrerProduit() {
     nom: v('pNom'), categorie: v('pCat'), etat: v('pEtat'), arrivage: v('pArrivage'), prix: num('pPrix'), promo: num('pPromo') || null, cout: num('pCout'), poids: num('pPoids'), stock: num('pStock'), seuil: num('pSeuil') ?? 3,
     accroche: v('pAccroche'), description: v('pDescription'), points: lignes('pPoints'), notes: lignes('pNotes'), specs: lignes('pSpecs').map(x => { const [a, ...b] = x.split(':'); return [a.trim(), b.join(':').trim()]; }), nouveau: $('#pNouveau').checked
   });
+  lireVariantes();
+  const souci = rangerVariantes(p);
+  if (souci) { err.textContent = souci; if (neuf) p.id = ''; return; }
   const films = [];
   for (const [n, v] of p.videos.entries()) {
     if (!v.fichier) { films.push(v); continue; }
@@ -594,7 +664,11 @@ async function enregistrerProduit() {
   if (Serveur.actif && (p.images || []).some(x => x.startsWith('data:'))) {
     err.textContent = 'Envoi des photos en cours.';
     try {
-      for (let n = 0; n < p.images.length; n++) if (p.images[n].startsWith('data:')) p.images[n] = await Gerant.deposer(`produits/${p.id}-${Date.now()}-${n}.jpg`, await (await fetch(p.images[n])).blob());
+      for (let n = 0; n < p.images.length; n++) if (p.images[n].startsWith('data:')) {
+        const avant = p.images[n];
+        p.images[n] = await Gerant.deposer(`produits/${p.id}-${Date.now()}-${n}.jpg`, await (await fetch(avant)).blob());
+        [...variantes.lignes, ...(p.options || []).flatMap(o => o.valeurs)].forEach(x => { if (x.image === avant) x.image = p.images[n]; });
+      }
     } catch (e) { err.textContent = 'Les photos n’ont pas pu être envoyées. Vérifiez votre connexion, puis réessayez.'; if (neuf) p.id = ''; return; }
   }
   const i = l.findIndex(x => x.id === p.id);
@@ -740,7 +814,9 @@ document.addEventListener('click', async e => {
   if ('effacer' in d) { Magasin.sauverCommandes(Magasin.commandes().filter(c => !c.exemple)); Coffre.ecrire('exemples', 'non'); afficher(); annoncer('Exemples retirés. Vos vraies commandes restent.'); }
   if ('export' in d) exporter(d.export);
   if ('oterfilm' in d) { brouillon.videos.splice(+d.oterfilm, 1); dessinerFilms(); }
-  if ('oter' in d) { brouillon.images.splice(+d.oter, 1); dessinerPhotos(); }
+  if ('oter' in d) { lireVariantes(); brouillon.images.splice(+d.oter, 1); dessinerPhotos(); dessinerVariantes(); }
+  if ('vajouter' in d) { lireVariantes(); variantes.lignes.push({ v: '', q: '' }); dessinerVariantes(); $(`[data-vnom="${variantes.lignes.length - 1}"]`).focus(); }
+  if ('votera' in d) { lireVariantes(); variantes.lignes.splice(+d.votera, 1); dessinerVariantes(); }
   if ('otrayon' in d) { Magasin.sauverCategories(Magasin.categories().filter(c => c.id !== d.otrayon)); feuilleRayons(); }
   if ('supprimer' in d) {
     if (!d.sur) { d.sur = '1'; t.textContent = 'Appuyez encore pour supprimer définitivement'; return; }
@@ -756,6 +832,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'reglement') { modifierCommande(d.ref, c => { c.reglement = t.value; c.historique.push([new Date().toISOString(), 'Paiement : ' + t.value.toLowerCase()]); }); feuilleCommande(d.ref); annoncer('Paiement enregistré.'); }
   if (d.suivi) { modifierCommande(d.suivi, c => { c[t.id] = t.value.trim(); }); annoncer('Suivi enregistré.'); }
   if (t.id === 'objectif') { Coffre.ecrire('objectif', Math.max(0, +t.value) || null); afficher(); annoncer('Objectif enregistré.'); }
+  if ('vq' in d) { lireVariantes(); totalVariantes(); }
   if (d.stock) { const l = Magasin.produits(); l.find(p => p.id === d.stock).stock = t.value === '' ? null : Math.max(0, +t.value); Magasin.sauverProduits(l); afficher(); annoncer('Stock enregistré.'); }
   if (d.tarif) modifierZone(d.tarif, z => { z.prix = t.value === '' ? null : Math.max(0, +t.value); });
   if (d.kilo) modifierZone(d.kilo, z => { z.parKg = t.checked; });
@@ -777,6 +854,8 @@ document.addEventListener('change', async e => {
     for (const f of t.files) { try { brouillon.images = [...(brouillon.images || []), await reduire(f)]; } catch (x) { annoncer(`Photo illisible : ${f.name}`); } }
     t.value = '';
     dessinerPhotos();
+    lireVariantes();
+    dessinerVariantes();
   }
 });
 
