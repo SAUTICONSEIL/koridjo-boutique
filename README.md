@@ -16,8 +16,16 @@ Espace de gestion : http://localhost:5173/gestion.html
 | js/boutique.js | Pages de la boutique |
 | js/gestion.js | Espace gérant |
 | js/graphes.js | Graphiques |
+| js/ticket.js | Tickets de caisse |
+| js/serveur.js | Liaison avec Supabase |
 | css/base.css | Couleurs et typographies |
 
-Le paiement est en mode essai (`PAIEMENT_ESSAI` dans js/donnees.js) : aucun argent n'est prélevé. Le paiement réel demande le compte marchand de la boutique et un petit serveur, car les clés secrètes ne doivent jamais être dans le site.
+## Données et paiements
 
-Les données sont gardées dans le navigateur. Pour la mise en ligne réelle, seul l'objet `Coffre` de js/magasin.js est à relier à une base partagée.
+Produits, tarifs, offres et commandes sont dans Supabase (projet Koridjo). js/serveur.js fait le lien, le dossier serveur garde la structure de départ. En local, le site utilise seulement le navigateur.
+
+Dès qu'un moyen est ouvert dans l'onglet Paiement de l'espace gérant, les commandes sont réelles. js/ticket.js fabrique les tickets.
+
+## Mettre en ligne sur Vercel
+
+Importer le dépôt, choisir « Other », laisser la commande de build vide. vercel.json règle la sécurité et le cache.

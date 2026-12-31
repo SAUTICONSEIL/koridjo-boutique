@@ -115,6 +115,13 @@ const unitesDe = (p, choix = {}) => (p.options || []).reduce((n, o) => n * (o.va
 const exclu = (p, choix) => !!p.exclus?.includes((p.options || []).map(o => choix[o.nom]).join('|'));
 const rupture = p => typeof p.stock === 'number' && p.stock <= 0;
 
+const videosDe = p => p.videos?.length ? p.videos : p.video ? [{ src: typeof p.video === 'string' ? p.video : 'local:' + p.id, image: '' }] : [];
+const sourceVideo = async s => {
+  if (!s.startsWith('local:')) return s;
+  const f = await Medias.lire(s.slice(6)).catch(() => null);
+  return f ? URL.createObjectURL(f) : '';
+};
+
 function etatOffre(o, t = Date.now()) {
   if (t >= new Date(o.fin)) return 'Terminée';
   if (o.pause) return 'En pause';

@@ -246,7 +246,7 @@ function fiche(p) {
   const liste = l => `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${exclu(p, { ...etat.choix, [o.nom]: v.v }) && o !== p.options[0] ? ' disabled' : ''}${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
   return `<section class="bande premiere"><div class="large"><div class="fiche">
-    <div class="galerie"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}${images.length > 1 || p.video ? `<div class="vignettes verre">${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}${p.video ? '<button data-video>Vidéo</button>' : ''}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
+    <div class="galerie"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}${images.length > 1 || videosDe(p).length ? `<div class="vignettes verre">${videosDe(p).map((v, i) => `<button class="vignetteVideo" data-video="${i}" aria-pressed="false" aria-label="Voir la vidéo${videosDe(p).length > 1 ? ' ' + (i + 1) : ''}">${v.image ? `<img src="${esc(v.image)}" alt="">` : ''}</button>`).join('')}${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
     <div class="info">${cat ? `<a class="fil" href="#rayon-${esc(cat.id)}">${esc(cat.nom)}</a>` : ''}<h1>${esc(p.nom)}</h1>
       <div class="prix"><span>${sansPrix(p) ? 'Prix sur demande' : argent(prixDe(p, etat.choix))}</span>${prixBarre(p, etat.choix)}</div>
       ${offreAppliquee(p, etat.choix) && !ferme ? (o => `<a class="offreFiche" href="#offre-${esc(o.id)}"><b>${esc(o.nom)}, ${o.taux} % de remise</b><span data-fin="${esc(o.fin)}" data-court></span></a>`)(offreAppliquee(p, etat.choix)) : ''}
@@ -394,12 +394,16 @@ function paiement() {
   const e = Coffre.lire('enCours', null);
   if (!e || e.empreinte !== empreinte()) return commande();
   const c = e.c;
-  const liste = moyens();
   const direct = directs().length > 0;
+  const etranger = direct && zoneChoisie()?.drapeau ? zoneChoisie() : null;
+  const locaux = MOYENS_PAYS[etranger?.drapeau] || [];
+  const place = m => locaux.includes(m) ? locaux.indexOf(m) : 9;
+  const liste = etranger ? [...moyens()].sort((a, b) => place(a) - place(b)) : moyens();
   const moyen = liste.includes(etat.moyen) ? etat.moyen : liste[0];
   const carte = moyen === 'Carte bancaire';
   return `<section class="bande premiere"><div class="large">${etapes(2)}<h1>Comment payer ?</h1><form id="payer" class="caisse" novalidate><div class="regler">
     ${enEssai() ? '<p class="essai">Mode essai : aucun argent n’est prélevé. Le paiement réel s’active avec le compte marchand de la boutique.</p>' : ''}
+    ${etranger ? `<p class="essai">Vous payez depuis l’étranger : votre application doit pouvoir envoyer vers la Côte d’Ivoire. Vérifiez le avant de payer, ou <a target="_blank" rel="noopener" href="${esc(lienWhatsApp(`Bonjour Koridjo Boutique, je commande depuis : ${etranger.nom}. Comment puis je vous payer ?`))}">demandez à la boutique</a>.</p>` : ''}
     <fieldset class="tuiles"><legend class="cache">Moyen de paiement</legend>${liste.map(m => [m, PAIEMENTS.indexOf(m)]).map(([m, i]) => `<label class="tuile"><input type="radio" name="moyen" value="${esc(m)}"${m === moyen ? ' checked' : ''}><i class="pastille m${i}" aria-hidden="true"></i><span><b>${esc(m)}</b>${direct ? 'Vous envoyez le montant au numéro de la boutique, puis vous donnez la référence.' : esc(AIDE_PAIEMENT[m])}</span></label>`).join('')}</fieldset>
     <label class="champ" for="numeroPaiement"${carte || direct ? ' hidden' : ''}>Numéro qui paie<input id="numeroPaiement" type="tel" inputmode="tel" autocomplete="tel" value="${esc(c.client.telephone)}"></label>
     <p class="erreur" id="erreur" role="alert"></p></div>
@@ -419,7 +423,7 @@ function lancerPaiement() {
   const compte = directs().find(x => x.id === moyen);
   if (compte) {
     const lien = /^https:\/\//.test(compte.lien || '') ? compte.lien : '';
-    d.innerHTML = `<h2 id="titreAttente">Payer avec ${esc(moyen)}</h2><div class="prix">${argent(e.c.total)}</div><ol class="consignes"><li>Envoyez ce montant exact au <b>${esc(compte.numero)}</b>${compte.titulaire ? `, au nom de <b>${esc(compte.titulaire)}</b>` : ''}.</li><li>Vérifiez le nom affiché avant de confirmer.</li><li>Recopiez ici la référence reçue par SMS ou dans l’application.</li></ol><div class="actes"><button type="button" class="bouton contour" data-copie="${esc(compte.numero.replace(/\s/g, ''))}">Copier le numéro</button>${lien ? `<a class="bouton contour" target="_blank" rel="noopener" href="${esc(lien)}">Ouvrir ${esc(moyen)}</a>` : ''}</div><label class="champ" for="preuve">Référence du paiement<input id="preuve" autocapitalize="characters" autocomplete="off" maxlength="60"></label><p class="erreur" id="erreurPreuve" role="alert"></p><button type="button" class="bouton" data-issue="oui">J’ai payé</button><button type="button" class="bouton contour" data-annuler>Revenir</button>`;
+    d.innerHTML = `<h2 id="titreAttente">Payer avec ${esc(moyen)}</h2><div class="prix">${argent(e.c.total)}</div><ol class="consignes"><li>Envoyez ce montant exact au <b>${esc(compte.numero)}</b>${compte.titulaire ? `, au nom de <b>${esc(compte.titulaire)}</b>` : ''}.</li>${zoneChoisie()?.drapeau ? '<li>Choisissez l’envoi vers la Côte d’Ivoire. Les frais d’envoi s’ajoutent et sont à votre charge.</li>' : ''}<li>Vérifiez le nom affiché avant de confirmer.</li><li>Recopiez ici la référence reçue par SMS ou dans l’application.</li></ol><div class="actes"><button type="button" class="bouton contour" data-copie="${esc(compte.numero.replace(/\s/g, ''))}">Copier le numéro</button>${lien ? `<a class="bouton contour" target="_blank" rel="noopener" href="${esc(lien)}">Ouvrir ${esc(moyen)}</a>` : ''}</div><label class="champ" for="preuve">Référence du paiement<input id="preuve" autocapitalize="characters" autocomplete="off" maxlength="60"></label><p class="erreur" id="erreurPreuve" role="alert"></p><button type="button" class="bouton" data-issue="oui">J’ai payé</button><button type="button" class="bouton contour" data-annuler>Revenir</button>`;
     d.showModal();
     return;
   }
@@ -448,12 +452,14 @@ function confirmation() {
   const c = Magasin.commandes().find(x => x.ref === Coffre.lire('derniere', ''));
   if (!c) return perdu();
   if (c.livraison === null) return `<section class="bande premiere"><div class="large"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, il manque le tarif de livraison.</h1><p>Envoyez votre demande : la boutique vous donne le tarif pour ${esc(c.zone)}, puis vous payez.</p><a class="bouton" target="_blank" rel="noopener" href="${lienWhatsApp(messageCommande(c))}">Demander le tarif sur WhatsApp</a><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><p>Total hors livraison : ${argent(c.total)}</p></div></div></section>`;
-  return `<section class="bande premiere"><div class="large">${etapes(3)}<div class="recu"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, ${c.reglement === 'À vérifier' ? 'votre commande est enregistrée' : 'votre commande est payée'}.</h1><p>${c.reglement === 'À vérifier' ? `La boutique vérifie votre paiement, référence ${esc(c.reference)}, puis prépare votre colis. Elle` : 'La boutique prépare votre colis et'} vous appelle au ${esc(c.client.telephone)} pour la livraison.</p>${c.essai ? '<p class="essai">Paiement simulé : aucun argent n’a été prélevé.</p>' : ''}<div class="actes"><a class="bouton" href="#suivi">Suivre ma commande</a><button class="bouton contour" data-imprimer>Garder mon reçu</button><a class="lien" href="#boutique">Retour à la boutique</a></div></div>
-    <aside class="total"><p>Votre numéro de commande</p><div class="prix numeroRef">${esc(c.ref)}</div><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>${c.reglement === 'À vérifier' ? 'Envoyé avec' : 'Payé avec'}</dt><dd>${esc(c.paiement)}</dd></div></dl><div class="somme"><span>Total</span><span class="prix">${argent(c.total)}</span></div></aside></div></div></section>`;
+  const attente = c.reglement === 'À vérifier';
+  const prevenir = `${attente ? 'Bonjour, je viens de payer ma commande. Pouvez vous vérifier ?' : 'Bonjour, voici ma commande.'}\n\n${Ticket.texte(c)}\nLivraison : ${c.client.quartier}, ${c.client.ville}\nTéléphone : ${c.client.telephone}`;
+  return `<section class="bande premiere"><div class="large">${etapes(3)}<div class="recu"><div class="fin"><h1>Merci ${esc(c.client.prenom)}, ${attente ? 'votre commande est enregistrée' : 'votre commande est payée'}.</h1><p>${attente ? 'Voici votre ticket. La boutique vérifie votre paiement, puis prépare votre colis et' : 'Voici votre ticket. La boutique prépare votre colis et'} vous appelle au ${esc(c.client.telephone)} pour la livraison.</p>${attente ? '<p>Dès que le paiement est vérifié, votre ticket passe à « payé » dans le suivi de commande.</p>' : ''}${c.essai ? '<p class="essai">Paiement simulé : aucun argent n’a été prélevé.</p>' : ''}<div class="actes">${c.essai ? '' : `<a class="bouton" target="_blank" rel="noopener" href="${esc(lienWhatsApp(prevenir))}">Prévenir la boutique sur WhatsApp</a>`}<button class="bouton${c.essai ? '' : ' contour'}" data-ticket="image">Garder mon ticket</button><button class="bouton contour" data-ticket="imprimer">Imprimer</button></div><div class="actes"><a class="lien" href="#suivi">Suivre ma commande</a><a class="lien" href="#boutique">Retour à la boutique</a></div></div>
+    ${Ticket.html(c)}</div></div></section>`;
 }
 
 function suivi() {
-  return `<section class="bande premiere"><div class="large"><h1>Suivre ma commande</h1><form id="suivre" class="formulaire" style="max-width:760px;margin-top:32px"><label class="champ" for="sRef">Numéro de commande<input id="sRef" placeholder="KB" autocapitalize="characters" required></label><label class="champ" for="sTel">Téléphone utilisé<input id="sTel" type="tel" required></label><button class="bouton">Voir où elle en est</button></form><div id="etatCommande" style="margin-top:44px;max-width:760px"></div></div></section>`;
+  return `<section class="bande premiere"><div class="large"><h1>Suivre ma commande</h1><form id="suivre" class="formulaire" style="max-width:760px;margin-top:32px"><label class="champ" for="sRef">Numéro de commande<input id="sRef" placeholder="KB" autocapitalize="characters" required></label><label class="champ" for="sTel">Téléphone utilisé<input id="sTel" type="tel" required></label><button class="bouton">Voir où elle en est</button></form><div id="etatCommande" style="margin-top:44px"></div></div></section>`;
 }
 
 async function chercherCommande() {
@@ -464,7 +470,7 @@ async function chercherCommande() {
     zone.innerHTML = '<p>Recherche en cours.</p>';
     try { c = await Serveur.suivre($('#sRef').value, $('#sTel').value); } catch (e) { zone.innerHTML = '<p class="erreur">Le suivi ne répond pas. Vérifiez votre connexion, puis réessayez.</p>'; return; }
   } else c = Magasin.commandes().find(x => x.ref === $('#sRef').value.trim().toUpperCase() && chiffres(x.client.telephone) === chiffres($('#sTel').value));
-  zone.innerHTML = c ? `<h2>${esc(c.statut)}</h2><dl style="margin-top:22px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</dd></div>`).join('')}${c.transporteur ? `<div><dt>Transporteur</dt><dd>${esc(c.transporteur)}</dd></div>` : ''}${c.numeroSuivi ? `<div><dt>Numéro de suivi</dt><dd>${esc(c.numeroSuivi)}</dd></div>` : ''}</dl>` : '<p class="erreur">Aucune commande ne correspond. Vérifiez le numéro et le téléphone, ou écrivez à la boutique.</p>';
+  zone.innerHTML = c ? `<div class="suiviTicket"><div><h2>${esc(c.statut)}</h2><dl style="margin-top:22px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</dd></div>`).join('')}${c.transporteur ? `<div><dt>Transporteur</dt><dd>${esc(c.transporteur)}</dd></div>` : ''}${c.numeroSuivi ? `<div><dt>Numéro de suivi</dt><dd>${esc(c.numeroSuivi)}</dd></div>` : ''}</dl>${c.lignes ? '<div class="actes"><button class="bouton" data-ticket="image">Garder mon ticket</button><button class="bouton contour" data-ticket="imprimer">Imprimer</button></div>' : ''}</div>${c.lignes ? Ticket.html(c) : ''}</div>` : '<p class="erreur">Aucune commande ne correspond. Vérifiez le numéro et le téléphone, ou écrivez à la boutique.</p>';
 }
 
 function livraison() {
@@ -482,7 +488,7 @@ const pageTexte = (titre, corps) => `<section class="bande premiere"><div class=
 const mentions = () => pageTexte('Mentions légales', `
   <h2>Qui vend sur ce site</h2><dl>${[['Nom de la boutique', ENTREPRISE.nom], ['Nom du responsable ou raison sociale', ENTREPRISE.responsable], ['Forme juridique', ENTREPRISE.forme], ['Adresse complète', ENTREPRISE.adresse], ['Registre du commerce (RCCM)', ENTREPRISE.rccm], ['Compte contribuable', ENTREPRISE.contribuable]].map(([a, b]) => `<div><dt>${a}</dt><dd>${complet(b)}</dd></div>`).join('')}</dl>
   <h2>Nous joindre</h2>${joindre()}
-  <h2>Hébergement et réalisation</h2><p>Le site est hébergé par ${esc(ENTREPRISE.hebergeur)}. Il a été réalisé par <a target="_blank" rel="noopener" href="${esc(ENTREPRISE.realisation[1])}">${esc(ENTREPRISE.realisation[0])}</a>.</p>
+  <h2>Hébergement et réalisation</h2><p>Le site est hébergé par ${esc(HEBERGEURS[/github\.io$/.test(location.hostname) ? 'github' : 'vercel'])}. Il a été réalisé par <a target="_blank" rel="noopener" href="${esc(ENTREPRISE.realisation[1])}">${esc(ENTREPRISE.realisation[0])}</a>.</p>
   <h2>Photos et textes</h2><p>Le nom, le logo, les textes et les visuels de la boutique ne peuvent pas être réutilisés sans son accord. Certaines images sont des visuels de présentation : la fiche de l’article le précise.</p>
   <h2>Loi applicable</h2><p>Ce site est soumis au droit ivoirien, notamment à la loi n° 2013-546 du 30 juillet 2013 sur les transactions électroniques.</p>`);
 
@@ -572,7 +578,6 @@ document.addEventListener('click', async e => {
   const d = t.dataset;
   if ('cat' in d) { etat.cat = d.cat; $$('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === d.cat)); majResultats(); }
   if ('oter' in d) oterFiltre(d.oter);
-  if ('imprimer' in d) print();
   if ('vider' in d) {
     if (!d.sur) { d.sur = '1'; t.textContent = 'Appuyez encore pour tout effacer'; return; }
     ['panier', 'brouillon', 'enCours', 'derniere', 'zone', 'commandes'].forEach(k => { delete memoire[k]; try { localStorage.removeItem('koridjo.' + k); } catch (x) {} });
@@ -584,8 +589,17 @@ document.addEventListener('click', async e => {
   if ('image' in d) { etat.image = +d.image; afficher(false); }
   if ('video' in d) {
     const p = Magasin.produit(location.hash.slice(9));
-    const f = p && (typeof p.video === 'string' ? p.video : await Medias.lire(p.id).catch(() => null));
-    if (f) { const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.src = typeof f === 'string' ? f : URL.createObjectURL(f); $('#scene').replaceChildren(v); v.play().catch(() => {}); } else annoncer('Vidéo indisponible sur cet appareil.');
+    const v = p && videosDe(p)[+d.video];
+    const src = v && await sourceVideo(v.src);
+    if (!src) return annoncer('Vidéo indisponible pour le moment.');
+    const film = document.createElement('video');
+    Object.assign(film, { controls: true, playsInline: true, muted: true, loop: true, preload: 'metadata', src });
+    if (v.image) film.poster = v.image;
+    film.setAttribute('aria-label', `Vidéo de ${p.court || p.nom}`);
+    film.addEventListener('error', () => annoncer('Cette vidéo ne peut pas être lue sur ce téléphone.'));
+    $('#scene>img,#scene>video,#scene>.initiale')?.replaceWith(film);
+    $$('.vignettes button').forEach(b => b.setAttribute('aria-pressed', b === t));
+    film.play().catch(() => {});
   }
   if ('option' in d) {
     etat.choix[d.option] = d.valeur;
@@ -674,7 +688,7 @@ async function actualiser() {
   if (!Serveur.actif || document.hidden) return;
   if (!await Serveur.chargerBoutique().catch(() => false)) return;
   compter();
-  if (/^#(commande|paiement|confirmation|suivi)/.test(location.hash) || document.activeElement?.matches('input,textarea,select') || $('.cadreGestion')) return;
+  if (/^#(commande|paiement|confirmation|suivi)/.test(location.hash) || $('#scene>video') || document.activeElement?.matches('input,textarea,select') || $('.cadreGestion')) return;
   const y = scrollY;
   afficher(false);
   scrollTo(0, y);

@@ -416,6 +416,8 @@ function ouvrir(html) {
   fenetre.scrollTop = 0;
 }
 
+const motTicket = c => `Bonjour ${c.client.prenom}, ${c.reglement === 'Payé' ? 'votre paiement est bien reçu. Voici votre ticket.' : 'voici le ticket de votre commande.'}\n\n${Ticket.texte(c)}\nPour suivre votre commande : ${location.origin}${location.pathname.replace(/gestion(\.html)?$/, '')}#suivi`;
+
 function feuilleCommande(ref) {
   const c = Magasin.commandes().find(x => x.ref === ref);
   const tel = c.client.telephone.replace(/\D/g, '');
@@ -430,6 +432,7 @@ function feuilleCommande(ref) {
   ${champ('transporteur', 'Transporteur', c.transporteur, `data-suivi="${esc(c.ref)}"`)}${champ('numeroSuivi', 'Numéro de suivi', c.numeroSuivi, `data-suivi="${esc(c.ref)}"`)}</div>
   <dl>${c.lignes.map(l => `<div><dt>${l.q} × ${esc(l.nom)}${l.detail ? `, ${esc(l.detail)}` : ''}</dt><dd>${argent(l.prix * l.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>Total</dt><dd>${argent(c.total)}</dd></div></dl>
   <div><h2>Adresse</h2><p style="margin-top:10px">${esc(c.client.quartier)}, ${esc(c.client.ville)}, ${esc(c.pays)}</p>${c.client.indications ? `<p>${esc(c.client.indications)}</p>` : ''}</div>
+  <div class="blocTicket"><h2>Ticket</h2><p>${c.reglement === 'Payé' ? 'Envoyez le au client, il sert de preuve d’achat.' : 'Validez d’abord le paiement : le ticket passera à « payé ».'}</p><div class="actes"><a class="bouton${c.reglement === 'Payé' ? '' : ' contour'}" target="_blank" rel="noopener" href="https://wa.me/${international}?text=${encodeURIComponent(motTicket(c))}">Envoyer le ticket au client</a><button class="bouton contour" data-ticket="image">Image du ticket</button><button class="bouton contour" data-ticket="imprimer">Imprimer</button></div>${Ticket.html(c, true)}</div>
   <div><h2>Historique</h2><dl style="margin-top:10px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${dateCourte(d)}</dd></div>`).join('')}</dl></div>${Serveur.actif && c.essai ? `<button class="bouton contour" data-otecommande="${esc(c.ref)}">Supprimer cette commande d’essai</button>` : ''}`);
 }
 
@@ -471,6 +474,7 @@ let brouillon = null;
 function feuilleProduit(id) {
   const p = id ? Magasin.produit(id) : { id: '', nom: '', categorie: Magasin.categories()[0]?.id, prix: '', options: [], images: [], points: [], specs: [], notes: [], etat: 'vente' };
   brouillon = structuredClone(p);
+  brouillon.videos = videosDe(brouillon);
   ouvrir(`<header><h2>${id ? 'Modifier le produit' : 'Nouveau produit'}</h2><button class="bouton contour" data-fermer>Fermer</button></header>
   <form id="produit" class="grille" novalidate>
   ${champ('pNom', 'Nom', p.nom, 'required', '', 'plein')}
@@ -489,16 +493,43 @@ function feuilleProduit(id) {
   ${zoneTexte('pSpecs', 'Caractéristiques', (p.specs || []).map(x => x.join(' : ')).join('\n'), 'Une par ligne, par exemple « Couleur : vert ».')}
   ${zoneTexte('pNotes', 'Précautions et bon à savoir', (p.notes || []).join('\n'), 'Une par ligne.')}
   <div class="plein champ"><label for="pPhotos">Photos</label><div class="photos" id="photos"></div><input id="pPhotos" type="file" accept="image/*" multiple><span>La première photo est celle de la boutique.</span></div>
-  <label class="champ plein" for="pVideo">Vidéo<input id="pVideo" type="file" accept="video/*"><span>${p.video ? 'Une vidéo est déjà en place. En choisir une autre la remplace.' : 'Une courte démonstration, 50 Mo au maximum.'}</span></label>
+  <div class="plein champ"><label for="pVideo">Vidéos</label><div class="photos" id="films"></div><input id="pVideo" type="file" accept="video/mp4,video/quicktime,video/webm" multiple><span>Elles passent avant les photos dans la fiche, sans le son au départ. 50 Mo au maximum chacune. Le format MP4 est lu par tous les téléphones.</span></div>
   <label class="bascule plein" for="pNouveau"><input id="pNouveau" type="checkbox"${p.nouveau ? ' checked' : ''}>Afficher dans les nouveautés</label>
   <p class="erreur plein" id="pErreur" role="alert"></p>
   <button class="bouton plein" type="submit">Enregistrer le produit</button>
   ${id ? `<button class="bouton contour plein" type="button" data-supprimer="${esc(id)}">Supprimer le produit</button>` : ''}</form>`);
   dessinerPhotos();
+  dessinerFilms();
 }
 
 function dessinerPhotos() {
   $('#photos').innerHTML = (brouillon.images || []).map((s, i) => `<figure><img src="${esc(s)}" alt="Photo ${i + 1}"><button type="button" data-oter="${i}">Enlever</button></figure>`).join('');
+}
+
+function dessinerFilms() {
+  $('#films').innerHTML = brouillon.videos.map((v, i) => `<figure class="film">${v.image ? `<img src="${esc(v.image)}" alt="Vidéo ${i + 1}">` : `<span class="sansImage">Vidéo ${i + 1}</span>`}<button type="button" data-oterfilm="${i}">Enlever</button></figure>`).join('');
+}
+
+function apercuFilm(fichier) {
+  return new Promise((ok, non) => {
+    const v = document.createElement('video');
+    const u = URL.createObjectURL(fichier);
+    const fin = f => { clearTimeout(attente); f(); URL.revokeObjectURL(u); };
+    const attente = setTimeout(() => fin(non), 15000);
+    Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: u });
+    v.onerror = () => fin(non);
+    v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+    v.onseeked = () => {
+      const c = document.createElement('canvas');
+      const r = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+      c.width = v.videoWidth * r;
+      c.height = v.videoHeight * r;
+      if (!c.width) return fin(non);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const image = c.toDataURL('image/jpeg', .74);
+      fin(() => ok(image));
+    };
+  });
 }
 
 function reduire(fichier) {
@@ -544,12 +575,21 @@ async function enregistrerProduit() {
     nom: v('pNom'), categorie: v('pCat'), etat: v('pEtat'), arrivage: v('pArrivage'), prix: num('pPrix'), promo: num('pPromo') || null, cout: num('pCout'), poids: num('pPoids'), stock: num('pStock'), seuil: num('pSeuil') ?? 3,
     accroche: v('pAccroche'), description: v('pDescription'), points: lignes('pPoints'), notes: lignes('pNotes'), specs: lignes('pSpecs').map(x => { const [a, ...b] = x.split(':'); return [a.trim(), b.join(':').trim()]; }), nouveau: $('#pNouveau').checked
   });
-  const video = $('#pVideo').files[0];
-  if (video) {
-    if (video.size > 52428800) { err.textContent = 'La vidéo dépasse 50 Mo. Choisissez un extrait plus court.'; if (neuf) p.id = ''; return; }
-    err.textContent = 'Envoi de la vidéo en cours.';
-    try { if (Serveur.actif) p.video = await Gerant.deposer(`videos/${p.id}-${Date.now()}.${(video.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '')}`, video); else { await Medias.sauver(p.id, video); p.video = true; } } catch (e) { err.textContent = 'La vidéo n’a pas pu être enregistrée. Utilisez un fichier MP4, MOV ou WebM.'; if (neuf) p.id = ''; return; }
+  const films = [];
+  for (const [n, v] of p.videos.entries()) {
+    if (!v.fichier) { films.push(v); continue; }
+    err.textContent = `Envoi de la vidéo ${n + 1} en cours. Gardez cette page ouverte.`;
+    try {
+      const cle = `${p.id}-${Date.now()}-${n}`;
+      if (Serveur.actif) {
+        const image = await Gerant.deposer(`videos/${cle}.jpg`, await (await fetch(v.image)).blob());
+        films.push({ src: await Gerant.deposer(`videos/${cle}.${{ 'video/quicktime': 'mov', 'video/webm': 'webm' }[v.fichier.type] || 'mp4'}`, v.fichier), image });
+      } else { await Medias.sauver(cle, v.fichier); films.push({ src: 'local:' + cle, image: v.image }); }
+      p.videos[n] = films[films.length - 1];
+    } catch (e) { err.textContent = 'La vidéo n’a pas pu être envoyée. Vérifiez votre connexion, puis réessayez.'; if (neuf) p.id = ''; return; }
   }
+  p.videos = films;
+  delete p.video;
   if (p.rendu && (p.images || []).some(x => x.startsWith('data:'))) p.rendu = false;
   if (Serveur.actif && (p.images || []).some(x => x.startsWith('data:'))) {
     err.textContent = 'Envoi des photos en cours.';
@@ -699,6 +739,7 @@ document.addEventListener('click', async e => {
   if ('exemples' in d) chargerExemples();
   if ('effacer' in d) { Magasin.sauverCommandes(Magasin.commandes().filter(c => !c.exemple)); Coffre.ecrire('exemples', 'non'); afficher(); annoncer('Exemples retirés. Vos vraies commandes restent.'); }
   if ('export' in d) exporter(d.export);
+  if ('oterfilm' in d) { brouillon.videos.splice(+d.oterfilm, 1); dessinerFilms(); }
   if ('oter' in d) { brouillon.images.splice(+d.oter, 1); dessinerPhotos(); }
   if ('otrayon' in d) { Magasin.sauverCategories(Magasin.categories().filter(c => c.id !== d.otrayon)); feuilleRayons(); }
   if ('supprimer' in d) {
@@ -721,6 +762,17 @@ document.addEventListener('change', async e => {
   if (d.actif) modifierZone(d.actif, z => { z.actif = t.checked; });
   if (d.rayon && t.value.trim()) { const l = Magasin.categories(); l.find(c => c.id === d.rayon).nom = t.value.trim(); Magasin.sauverCategories(l); annoncer('Rayon renommé.'); }
   if ((t.id === 'du' || t.id === 'au') && t.value) { const a = $('#du').value, b = $('#au').value; if (a <= b) { etat.du = a; etat.au = b; afficher(); } else annoncer('La date de début doit venir avant la date de fin.'); }
+  if (t.id === 'pVideo') {
+    const err = $('#pErreur');
+    err.textContent = '';
+    for (const f of [...t.files]) {
+      if (f.size > 52428800) { err.textContent = `« ${f.name} » dépasse 50 Mo. Choisissez un extrait plus court.`; continue; }
+      if (!['video/mp4', 'video/quicktime', 'video/webm'].includes(f.type)) { err.textContent = `« ${f.name} » n’est pas une vidéo MP4, MOV ou WebM.`; continue; }
+      try { brouillon.videos.push({ fichier: f, image: await apercuFilm(f) }); } catch (x) { err.textContent = `« ${f.name} » ne peut pas être lue ici. Enregistrez la en MP4, puis réessayez.`; }
+    }
+    t.value = '';
+    dessinerFilms();
+  }
   if (t.id === 'pPhotos') {
     for (const f of t.files) { try { brouillon.images = [...(brouillon.images || []), await reduire(f)]; } catch (x) { annoncer(`Photo illisible : ${f.name}`); } }
     t.value = '';

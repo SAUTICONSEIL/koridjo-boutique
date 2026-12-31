@@ -163,3 +163,5 @@ tbody th{grid-column:1/-1;border:0;padding:0}td{border:0;padding:0;text-align:le
 .consigne{margin-bottom:14px}.consigne ul{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .compteMarchand .titreCarte{margin-bottom:0}.pastille[data-s="Ouvert"]{background:#17714A;color:#fff}.pastille[data-s="À vérifier"]{background:var(--orange);color:#fff}
 .preuve{display:grid;gap:8px;padding:16px;border-radius:16px;background:#F2D9C6}.preuve .bouton{justify-self:start}
+.blocTicket{display:grid;gap:12px}.blocTicket .ticket{margin-top:8px;border-top:1px solid var(--trait)}
+.film .sansImage{display:grid;place-items:center;width:112px;height:112px;border-radius:10px 10px 0 0;background:var(--brun);color:#fff;font-size:14px}

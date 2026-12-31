@@ -12,9 +12,13 @@ const ENTREPRISE = {
   rccm: '',
   contribuable: '',
   artci: '',
-  hebergeur: 'GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États Unis',
   realisation: ['SC Project', 'https://scproject.tech/'],
   maj: '31 décembre 2026'
+};
+
+const HEBERGEURS = {
+  github: 'GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États Unis',
+  vercel: 'Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États Unis'
 };
 
 const CATEGORIES_DEPART = [
@@ -30,6 +34,18 @@ const ANCIENS_RAYONS = { buanderie: 'electro', cuisine: 'electro', menage: 'entr
 const PAIEMENTS = ['Wave', 'Orange Money', 'MTN Mobile Money', 'Moov Money', 'Carte bancaire'];
 
 const PAIEMENT_ESSAI = true;
+
+const MOYENS_PAYS = {
+  SN: ['Wave', 'Orange Money'],
+  ML: ['Orange Money', 'Moov Money', 'Wave'],
+  BF: ['Orange Money', 'Moov Money', 'Wave'],
+  NE: ['Wave', 'Moov Money'],
+  TG: ['Moov Money'],
+  BJ: ['MTN Mobile Money', 'Moov Money'],
+  GN: ['Orange Money', 'MTN Mobile Money'],
+  CM: ['MTN Mobile Money', 'Orange Money'],
+  GA: ['Moov Money']
+};
 
 const STATUTS = ['Nouvelle', 'À confirmer', 'Confirmée', 'En préparation', 'Prête à expédier', 'En livraison', 'Livrée', 'Annulée'];
 
@@ -71,7 +87,7 @@ const AJOUTS = ['applique', 'matelas', 'rasoir', 'ourson', 'barbecue', 'ardoise'
 
 const PRODUITS_DEPART = [
   {
-    id: 'machine', nom: 'Mini machine à laver pliable 8 L', court: 'Mini machine à laver', categorie: 'electro', prix: 15000, promo: null, poids: 1.2,
+    id: 'machine', videos: [{ src: 'video/machine.mp4', image: 'video/machine.jpg' }], nom: 'Mini machine à laver pliable 8 L', court: 'Mini machine à laver', categorie: 'electro', prix: 15000, promo: null, poids: 1.2,
     accroche: 'Elle lave, elle essore, puis elle se replie.',
     description: 'Compacte et pliable, cette mini laveuse prend en charge vos petites lessives. Le cycle d’essorage retire l’excès d’eau : plus besoin de tordre le linge à la main, et il sèche plus vite à l’air libre.',
     points: ['Cuve de 8 L pour le petit linge du quotidien', 'Trois programmes : rapide, standard, intensif', 'Lavage en douceur, inspiré du lavage à la main', 'Vidange simple par le tuyau intégré', 'Se replie pour les appartements, les dortoirs et les voyages'],
@@ -81,7 +97,7 @@ const PRODUITS_DEPART = [
     images: ['img/machine-violet.jpg', 'img/machine-vert.jpg', 'img/machine-piece.jpg', 'img/machine-linge.jpg', 'img/machine-pliee.jpg', 'img/machine-main.jpg']
   },
   {
-    id: 'applique', nom: 'Applique murale LED sans fil effet bois de noyer', court: 'Applique en bois', categorie: 'maison', prix: 3500, promo: null, poids: 0.089, stock: 100,
+    id: 'applique', videos: [{ src: 'video/applique.mp4', image: 'video/applique.jpg' }], nom: 'Applique murale LED sans fil effet bois de noyer', court: 'Applique en bois', categorie: 'maison', prix: 3500, promo: null, poids: 0.089, stock: 100,
     accroche: 'Votre maison s’éclaire à votre passage.',
     description: 'Vous vous levez la nuit et cherchez l’interrupteur à tâtons ? Au moindre passage, sa lumière douce guide vos pas sans éblouir. Le jour, elle décore le mur. En cas de coupure de courant, chargée à l’avance, elle peut vous dépanner en mode toujours allumé.',
     points: ['S’allume à votre approche, s’éteint après 15 secondes sans mouvement', 'Sans fil et rechargeable, aucun câblage', 'Pose par adhésif, sans trou dans le mur', 'Support magnétique : elle se détache et s’emporte comme veilleuse', 'Trois modes : automatique, toujours allumé, éteint'],
@@ -113,7 +129,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/balai.jpg', 'img/balai2.jpg'], rendu: true
   },
   {
-    id: 'matelas', nom: 'Lève matelas ergonomique', court: 'Lève matelas', categorie: 'maison', prix: 2000, promo: null, poids: null, stock: 50,
+    id: 'matelas', videos: [{ src: 'video/matelas.mp4', image: 'video/matelas.jpg' }], nom: 'Lève matelas ergonomique', court: 'Lève matelas', categorie: 'maison', prix: 2000, promo: null, poids: null, stock: 50,
     accroche: 'Changez les draps sans tenir le matelas à bout de bras.',
     description: 'Sa forme en biseau se glisse sous le matelas et le garde surélevé pendant que vous bordez le drap. Vous gardez les deux mains libres, puis vous passez au coin suivant.',
     points: ['Maintient le matelas surélevé d’environ 10 à 13 cm', 'Les deux mains libres pour border et lisser', 'Moins d’efforts pour le dos', 'Poignée incurvée, confortable en main', 'Une seule personne suffit pour faire le lit'],
@@ -122,7 +138,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/matelas-bleu.jpg', 'img/matelas-action.jpg', 'img/matelas-gros.jpg', 'img/matelas-hotel.jpg', 'img/matelas-turquoise.jpg', 'img/matelas-vert.jpg', 'img/matelas-rose.jpg', 'img/matelas-violet.jpg'], nouveau: true
   },
   {
-    id: 'ceinture', nom: 'Ceinture chauffante menstruelle sans fil', court: 'Ceinture chauffante', categorie: 'bienetre', prix: 7000, promo: 5000, poids: null,
+    id: 'ceinture', videos: [{ src: 'video/ceinture.mp4', image: 'video/ceinture.jpg' }], nom: 'Ceinture chauffante menstruelle sans fil', court: 'Ceinture chauffante', categorie: 'bienetre', prix: 7000, promo: 5000, poids: null,
     accroche: 'Un peu de chaleur, où que vous soyez.',
     description: 'Fine et rechargeable, elle apporte une chaleur douce au bas du ventre ou au bas du dos, avec un massage vibrant en option, pour aider à soulager l’inconfort des règles. Discrète sous les vêtements, elle suit à la maison, au travail ou en voyage.',
     points: ['Chauffe rapide et trois niveaux de température', 'Massage vibrant à quatre intensités', 'Batterie rechargeable, sans câble pendant l’utilisation', 'Ceinture réglable à clip', 'Arrêt automatique par minuterie'],
@@ -141,7 +157,7 @@ const PRODUITS_DEPART = [
     options: [{ nom: 'Couleur', valeurs: [{ v: 'Crème', teinte: '#EFE3CB' }, { v: 'Violet', teinte: '#A79BDB' }, { v: 'Orange', teinte: '#F0893A' }] }], images: [], nouveau: true
   },
   {
-    id: 'ourson', nom: 'Coffret ourson à la rose éternelle avec collier', court: 'Coffret ourson et rose', categorie: 'bienetre', prix: 25000, promo: null, poids: 0.47, stock: 50, etat: 'arrivage', arrivage: 'Janvier ou février',
+    id: 'ourson', videos: [{ src: 'video/ourson.mp4', image: 'video/ourson.jpg' }], nom: 'Coffret ourson à la rose éternelle avec collier', court: 'Coffret ourson et rose', categorie: 'bienetre', prix: 25000, promo: null, poids: 0.47, stock: 50, etat: 'arrivage', arrivage: 'Janvier ou février',
     accroche: 'Une rose qui ne fane pas, un collier qui se cache.',
     description: 'L’ourson présente une rose stabilisée sous son globe transparent. Tournez le bouton doré en forme de cœur : la rose pivote et le collier apparaît. Un cadeau pour la Saint Valentin, un anniversaire, la fête des Mères ou simplement pour faire plaisir.',
     points: ['Coffret en forme d’ourson, écrin et objet de décoration', 'Rose naturelle stabilisée, sans eau ni entretien compliqué', 'Espace caché derrière la rose', 'Collier inclus'],
@@ -150,7 +166,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/ours-coffret.jpg', 'img/ours-surprise.jpg', 'img/ours-secret.jpg']
   },
   {
-    id: 'barbecue', nom: 'Mini barbecue à charbon pliant et portable', court: 'Mini barbecue pliant', categorie: 'electro', prix: 7500, promo: null, poids: null, stock: 300, etat: 'arrivage', arrivage: 'Janvier ou février',
+    id: 'barbecue', videos: [{ src: 'video/barbecue.mp4', image: 'video/barbecue.jpg' }], nom: 'Mini barbecue à charbon pliant et portable', court: 'Mini barbecue pliant', categorie: 'electro', prix: 7500, promo: null, poids: null, stock: 300, etat: 'arrivage', arrivage: 'Janvier ou février',
     accroche: 'Les grillades partout où vous allez.',
     description: 'Dans la cour, à la plage ou en pique nique : dépliez les pieds, placez la plaque et la grille, ajoutez le charbon, et c’est parti. Aucune vis ni aucun outil. Une fois refroidi et nettoyé, il se replie et se glisse dans le coffre.',
     points: ['Se monte sans vis ni outil', 'Surface de cuisson de 58 × 19,5 cm', 'Bac coulissant pour ajouter du charbon sans retirer les grillades', 'Aérations de chaque côté du bac', 'Se replie pour le transport'],
@@ -169,7 +185,7 @@ const PRODUITS_DEPART = [
     options: [], images: []
   },
   {
-    id: 'reglettemeuble', nom: 'Réglette LED pour meuble à détecteur de mouvement', court: 'Réglette pour meuble', categorie: 'maison', prix: 2500, promo: null, poids: 0.13, stock: 175, etat: 'arrivage', arrivage: 'Janvier ou février',
+    id: 'reglettemeuble', videos: [{ src: 'video/reglettemeuble.mp4', image: 'video/reglettemeuble.jpg' }], nom: 'Réglette LED pour meuble à détecteur de mouvement', court: 'Réglette pour meuble', categorie: 'maison', prix: 2500, promo: null, poids: 0.13, stock: 175, etat: 'arrivage', arrivage: 'Janvier ou février',
     accroche: 'Un air de showroom dans la cuisine, sans électricien.',
     description: 'Très fine, elle se glisse sous un meuble haut ou une étagère et se fait oublier. Elle éclaire le plan de travail quand vous cuisinez et dessine une vague de lumière sur le mur. Les mains occupées ? Elle s’allume toute seule.',
     points: ['S’allume à votre approche', 'Trois teintes : chaude, naturelle ou blanche', 'Intensité réglable par un appui long', 'Lumière fixe ou détection', 'Rechargeable, à coller ou à clipser'],
@@ -192,7 +208,7 @@ const PRODUITS_DEPART = [
     options: [], images: ['img/presse.jpg', 'img/presse2.jpg'], rendu: true
   },
   {
-    id: 'oeildechat', nom: 'Applique LED œil de chat à double faisceau', court: 'Applique œil de chat', categorie: 'maison', prix: 2500, promo: null, poids: null, stock: 100, etat: 'arrivage', arrivage: 'Janvier ou février',
+    id: 'oeildechat', videos: [{ src: 'video/oeildechat.mp4', image: 'video/oeildechat.jpg' }], nom: 'Applique LED œil de chat à double faisceau', court: 'Applique œil de chat', categorie: 'maison', prix: 2500, promo: null, poids: null, stock: 100, etat: 'arrivage', arrivage: 'Janvier ou février',
     accroche: 'Un passage, et le mur s’illumine de deux faisceaux.',
     description: 'Ses deux lentilles projettent la lumière vers le haut et vers le bas et habillent un mur simple en quelques secondes. La nuit, elle éclaire votre passage sans que vous ayez à chercher l’interrupteur.',
     points: ['S’allume à votre approche, s’éteint après votre départ', 'Double faisceau décoratif', 'Douze couleurs disponibles', 'Fixation magnétique avec support adhésif', 'Rechargeable en USB C'],
