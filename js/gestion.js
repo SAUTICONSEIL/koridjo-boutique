@@ -733,6 +733,7 @@ document.addEventListener('input', e => { if (e.target.id === 'oTaux' || e.targe
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'entrer') entrer(e.target);
+  if (e.target.id === 'premier') choisirPasse(e.target);
   if (e.target.id === 'motDePasse') changerMotDePasse();
   if (e.target.id === 'produit') { const b = $('[type=submit]', e.target); if (b) b.disabled = true; enregistrerProduit().finally(() => { if (b) b.disabled = false; }); }
   if (e.target.dataset.compte) enregistrerCompte(e.target);
@@ -743,7 +744,7 @@ document.addEventListener('submit', e => {
 
 function connexion(message = '') {
   document.body.classList.add('ferme');
-  vue.innerHTML = `<form id="entrer" class="carte verre entree"><img src="img/logo.webp" alt="Koridjo Boutique" width="420" height="373"><h1>Espace gérant</h1>${champ('courriel', 'Adresse mail', Serveur.session?.courriel || '', 'type="email" autocomplete="username" required')}${champ('passe', 'Mot de passe', '', 'type="password" autocomplete="current-password" required')}<p class="erreur" id="eErreur" role="alert">${esc(message)}</p><button class="bouton" type="submit">Se connecter</button><a class="lien" href="index.html">Voir la boutique</a></form>`;
+  vue.innerHTML = `<form id="entrer" novalidate class="carte verre entree"><img src="img/logo.webp" alt="Koridjo Boutique" width="420" height="373"><h1>Espace gérant</h1>${champ('courriel', 'Adresse mail', Serveur.session?.courriel || '', 'type="email" autocomplete="username" required')}${champ('passe', 'Mot de passe', '', 'type="password" autocomplete="current-password" required')}<p class="erreur" id="eErreur" role="alert">${esc(message)}</p><button class="bouton" type="submit">Se connecter</button><a class="lien" href="index.html">Voir la boutique</a></form>`;
 }
 
 async function entrer(f) {
@@ -761,6 +762,29 @@ async function entrer(f) {
   }
 }
 
+function premierPasse() {
+  document.body.classList.add('ferme');
+  vue.innerHTML = `<form id="premier" novalidate class="carte verre entree"><img src="img/logo.webp" alt="Koridjo Boutique" width="420" height="373"><h1>Choisissez votre mot de passe</h1><p>Le mot de passe reçu était provisoire. Choisissez le vôtre pour ouvrir votre espace.</p><input type="email" autocomplete="username" value="${esc(Serveur.session?.courriel)}" hidden>${champ('p1', 'Nouveau mot de passe', '', 'type="password" autocomplete="new-password" required', '12 caractères au minimum')}${champ('p2', 'Le même, encore une fois', '', 'type="password" autocomplete="new-password" required')}<p class="erreur" id="p1Erreur" role="alert"></p><button class="bouton" type="submit">Enregistrer et entrer</button><button class="lienBouton" type="button" data-sortir>Se déconnecter</button></form>`;
+}
+
+async function choisirPasse(f) {
+  const err = $('#p1Erreur');
+  const v = $('#p1').value;
+  if (v.length < 12) { err.textContent = 'Choisissez au moins 12 caractères.'; $('#p1').focus(); return; }
+  if (v !== $('#p2').value) { err.textContent = 'Les deux mots de passe ne sont pas les mêmes.'; $('#p2').focus(); return; }
+  const b = $('[type=submit]', f);
+  b.disabled = true;
+  err.textContent = '';
+  try {
+    await Gerant.motDePasse(v);
+    await demarrer();
+    annoncer('Mot de passe enregistré. Bienvenue.');
+  } catch (e) {
+    err.textContent = e.etat === 422 ? 'Choisissez un mot de passe différent du provisoire et plus difficile à deviner.' : 'Le mot de passe n’a pas pu être enregistré. Vérifiez votre connexion, puis réessayez.';
+    b.disabled = false;
+  }
+}
+
 function feuilleMotDePasse() {
   ouvrir(`<header><h2>Changer mon mot de passe</h2><button class="bouton contour" data-fermer>Fermer</button></header><form id="motDePasse" class="grille">${champ('nouveauPasse', 'Nouveau mot de passe', '', 'type="password" autocomplete="new-password" required', '12 caractères au minimum', 'plein')}<p class="erreur plein" id="mErreur" role="alert"></p><button class="bouton plein" type="submit">Enregistrer</button></form>`);
 }
@@ -772,7 +796,9 @@ async function changerMotDePasse() {
 }
 
 async function demarrer() {
-  if (!await Gerant.autorise()) { const m = Serveur.session?.courriel; await Gerant.sortir(); connexion(`Le compte ${m} n’a pas encore accès à la gestion. Demandez à SC Project de l’activer.`); return; }
+  const acces = await Gerant.etat();
+  if (acces === 'provisoire') { premierPasse(); return; }
+  if (acces !== 'actif') { const m = Serveur.session?.courriel; await Gerant.sortir(); connexion(`Le compte ${m} n’a pas encore accès à la gestion. Demandez à SC Project de l’activer.`); return; }
   await Gerant.charger();
   Coffre.ecrire('exemples', 'non');
   document.body.classList.remove('ferme');

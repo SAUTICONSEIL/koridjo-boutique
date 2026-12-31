@@ -68,7 +68,7 @@ const Gerant = {
     await Gerant.appel('/auth/v1/logout?scope=local', { methode: 'POST' }).catch(() => {});
     Gerant.garder(null);
   },
-  autorise: async () => (await Gerant.appel('/rest/v1/gerants?select=utilisateur')).length > 0,
+  etat: () => Gerant.appel('/rest/v1/rpc/etat_gerant', { methode: 'POST', corps: {} }),
   motDePasse: password => Gerant.appel('/auth/v1/user', { methode: 'PUT', corps: { password } }),
 
   async charger() {
