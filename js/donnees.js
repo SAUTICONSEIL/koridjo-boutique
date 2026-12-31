@@ -18,7 +18,8 @@ const ENTREPRISE = {
 
 const HEBERGEURS = {
   github: 'GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États Unis',
-  vercel: 'Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États Unis'
+  vercel: 'Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États Unis',
+  cloudflare: 'Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États Unis'
 };
 
 const CATEGORIES_DEPART = [

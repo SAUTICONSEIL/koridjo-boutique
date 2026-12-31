@@ -26,6 +26,10 @@ Produits, tarifs, offres et commandes sont dans Supabase (projet Koridjo). js/se
 
 Dès qu'un moyen est ouvert dans l'onglet Paiement de l'espace gérant, les commandes sont réelles. js/ticket.js fabrique les tickets.
 
+## Mettre en ligne sur Cloudflare Pages
+
+Importer le dépôt, branche main, laisser la commande de build vide et mettre / comme dossier de sortie. _headers règle la sécurité et le cache, _redirects cache les fichiers internes.
+
 ## Mettre en ligne sur Vercel
 
 Importer le dépôt, choisir « Other », laisser la commande de build vide. vercel.json règle la sécurité et le cache.

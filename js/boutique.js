@@ -488,7 +488,7 @@ const pageTexte = (titre, corps) => `<section class="bande premiere"><div class=
 const mentions = () => pageTexte('Mentions légales', `
   <h2>Qui vend sur ce site</h2><dl>${[['Nom de la boutique', ENTREPRISE.nom], ['Nom du responsable ou raison sociale', ENTREPRISE.responsable], ['Forme juridique', ENTREPRISE.forme], ['Adresse complète', ENTREPRISE.adresse], ['Registre du commerce (RCCM)', ENTREPRISE.rccm], ['Compte contribuable', ENTREPRISE.contribuable]].map(([a, b]) => `<div><dt>${a}</dt><dd>${complet(b)}</dd></div>`).join('')}</dl>
   <h2>Nous joindre</h2>${joindre()}
-  <h2>Hébergement et réalisation</h2><p>Le site est hébergé par ${esc(HEBERGEURS[/github\.io$/.test(location.hostname) ? 'github' : 'vercel'])}. Il a été réalisé par <a target="_blank" rel="noopener" href="${esc(ENTREPRISE.realisation[1])}">${esc(ENTREPRISE.realisation[0])}</a>.</p>
+  <h2>Hébergement et réalisation</h2><p>Le site est hébergé par ${esc(HEBERGEURS[/github\.io$/.test(location.hostname) ? 'github' : /vercel\.app$/.test(location.hostname) ? 'vercel' : 'cloudflare'])}. Il a été réalisé par <a target="_blank" rel="noopener" href="${esc(ENTREPRISE.realisation[1])}">${esc(ENTREPRISE.realisation[0])}</a>.</p>
   <h2>Photos et textes</h2><p>Le nom, le logo, les textes et les visuels de la boutique ne peuvent pas être réutilisés sans son accord. Certaines images sont des visuels de présentation : la fiche de l’article le précise.</p>
   <h2>Loi applicable</h2><p>Ce site est soumis au droit ivoirien, notamment à la loi n° 2013-546 du 30 juillet 2013 sur les transactions électroniques.</p>`);
 
