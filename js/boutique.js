@@ -246,7 +246,7 @@ function fiche(p) {
   const liste = l => `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const option = o => `<fieldset class="choix"><legend>${esc(o.nom)}${o.valeurs.some(v => v.teinte) ? ` : ${esc(etat.choix[o.nom]).toLowerCase()}` : ''}</legend><div class="${o.valeurs.some(v => v.teinte) ? 'pastilles' : ''}">${o.valeurs.map(v => `<button type="button" data-option="${esc(o.nom)}" data-valeur="${esc(v.v)}" aria-pressed="${etat.choix[o.nom] === v.v}"${exclu(p, { ...etat.choix, [o.nom]: v.v }) && o !== p.options[0] ? ' disabled' : ''}${v.teinte ? ` style="--c:${esc(v.teinte)}" aria-label="${esc(v.v)}"></button>` : `>${esc(v.v)}</button>`}`).join('')}</div></fieldset>`;
   return `<section class="bande premiere"><div class="large"><div class="fiche">
-    <div class="galerie"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}${images.length > 1 || videosDe(p).length ? `<div class="vignettes verre">${videosDe(p).map((v, i) => `<button class="vignetteVideo" data-video="${i}" aria-pressed="false" aria-label="Voir la vidéo${videosDe(p).length > 1 ? ' ' + (i + 1) : ''}">${v.image ? `<img src="${esc(v.image)}" alt="">` : ''}</button>`).join('')}${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
+    <div class="galerie"><div class="vues${images.length > 1 || videosDe(p).length ? ' aVignettes' : ''}"><div class="scene" id="scene">${images.length ? `<img src="${esc(images[etat.image] || images[0])}" alt="${esc(p.nom)}">` : visuel(p)}</div>${images.length > 1 || videosDe(p).length ? `<div class="vignettes" role="group" aria-label="Photos et vidéos">${videosDe(p).map((v, i) => `<button class="vignetteVideo" data-video="${i}" aria-pressed="false" aria-label="Voir la vidéo${videosDe(p).length > 1 ? ' ' + (i + 1) : ''}">${v.image ? `<img src="${esc(v.image)}" alt="">` : ''}</button>`).join('')}${images.map((s, i) => `<button data-image="${i}" aria-pressed="${i === etat.image}" aria-label="Photo ${i + 1}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>${p.rendu ? '<p style="margin-top:12px">Visuel de présentation. L’article livré peut différer légèrement.</p>' : ''}</div>
     <div class="info">${cat ? `<a class="fil" href="#rayon-${esc(cat.id)}">${esc(cat.nom)}</a>` : ''}<h1>${esc(p.nom)}</h1>
       <div class="prix"><span>${sansPrix(p) ? 'Prix sur demande' : argent(prixDe(p, etat.choix))}</span>${prixBarre(p, etat.choix)}</div>
       ${offreAppliquee(p, etat.choix) && !ferme ? (o => `<a class="offreFiche" href="#offre-${esc(o.id)}"><b>${esc(o.nom)}, ${o.taux} % de remise</b><span data-fin="${esc(o.fin)}" data-court></span></a>`)(offreAppliquee(p, etat.choix)) : ''}
@@ -572,6 +572,16 @@ function afficher(haut = true) {
   if (haut) { scrollTo(0, 0); if (document.activeElement?.matches('a')) vue.focus({ preventScroll: true }); }
 }
 
+function cadrer() {
+  const s = $('#scene');
+  const i = s?.querySelector(':scope>img');
+  if (!i?.naturalWidth || !s.clientHeight) return;
+  const ecart = (i.naturalWidth / i.naturalHeight) / (s.clientWidth / s.clientHeight);
+  i.classList.toggle('entiere', Math.max(ecart, 1 / ecart) > 1.1);
+}
+document.addEventListener('load', e => { if (e.target.parentElement?.id === 'scene') cadrer(); }, true);
+addEventListener('resize', cadrer);
+
 document.addEventListener('click', async e => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -586,7 +596,16 @@ document.addEventListener('click', async e => {
   if ('teinte' in d) { etat.f.teinte = etat.f.teinte === d.teinte ? '' : d.teinte; $$('[data-teinte]').forEach(b => b.setAttribute('aria-pressed', b.dataset.teinte === etat.f.teinte)); majResultats(); }
   if ('replier' in d) { const o = $('#filtres').classList.toggle('ouvert'); $('.ouvreFiltres').setAttribute('aria-expanded', o); if (!o) $('.barreListe').scrollIntoView({ block: 'start' }); }
   if ('tout' in d) { etat.cat = ''; etat.f = { ...FILTRES_VIDES }; etat.q = ''; $('#q').value = ''; location.hash === '#boutique' ? afficher() : location.hash = 'boutique'; }
-  if ('image' in d) { etat.image = +d.image; afficher(false); }
+  if ('image' in d) {
+    const p = Magasin.produit(location.hash.slice(9));
+    if (!p?.images?.[+d.image]) return;
+    etat.image = +d.image;
+    const photo = Object.assign(new Image(), { alt: p.nom, src: p.images[etat.image] });
+    $('#scene').firstElementChild.replaceWith(photo);
+    $$('.vignettes button').forEach(b => b.setAttribute('aria-pressed', b === t));
+    t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    cadrer();
+  }
   if ('video' in d) {
     const p = Magasin.produit(location.hash.slice(9));
     const v = p && videosDe(p)[+d.video];
@@ -597,7 +616,7 @@ document.addEventListener('click', async e => {
     if (v.image) film.poster = v.image;
     film.setAttribute('aria-label', `Vidéo de ${p.court || p.nom}`);
     film.addEventListener('error', () => annoncer('Cette vidéo ne peut pas être lue sur ce téléphone.'));
-    $('#scene>img,#scene>video,#scene>.initiale')?.replaceWith(film);
+    $('#scene').firstElementChild.replaceWith(film);
     $$('.vignettes button').forEach(b => b.setAttribute('aria-pressed', b === t));
     film.play().catch(() => {});
   }
