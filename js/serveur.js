@@ -35,7 +35,7 @@ const Serveur = {
     return change;
   },
 
-  commander: (c, zone) => Serveur.appel('/rest/v1/rpc/commander', { methode: 'POST', corps: { p: { ref: c.ref, client: c.client, zone, moyen: c.paiement, reference: c.reference, attendu: c.total, lignes: c.lignes.map(l => ({ id: l.id, choix: l.choix || {}, q: l.q })) } } }),
+  commander: (c, zone) => Serveur.appel('/rest/v1/rpc/commander', { methode: 'POST', corps: { p: { ref: c.ref, client: c.client, zone, moyen: c.paiement, payeur: c.payeur, attendu: c.total, lignes: c.lignes.map(l => ({ id: l.id, choix: l.choix || {}, q: l.q })) } } }),
   suivre: (r, t) => Serveur.appel('/rest/v1/rpc/suivre', { methode: 'POST', corps: { r, t } })
 };
 

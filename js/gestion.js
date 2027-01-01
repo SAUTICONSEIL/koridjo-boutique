@@ -50,7 +50,7 @@ const suite = n => n > etat.max ? `<button class="bouton contour suite" data-plu
 
 function listeCommandes() {
   const m = sansAccent(etat.cherche || '');
-  const l = Magasin.commandes().filter(c => (!etat.filtre || c.statut === etat.filtre) && (!m || sansAccent([c.ref, c.client.prenom, c.client.nom, c.client.telephone, c.client.ville].join(' ')).includes(m)));
+  const l = Magasin.commandes().filter(c => (!etat.filtre || c.statut === etat.filtre) && (!m || sansAccent([c.ref, c.client.prenom, c.client.nom, c.client.telephone, c.payeur || '', c.client.ville].join(' ')).includes(m)));
   return l.length ? l.slice(0, etat.max).map(rangCommande).join('') + suite(l.length) : '<p class="reste">Aucune commande ici.</p>';
 }
 
@@ -388,7 +388,7 @@ function vueLivraison() {
 function vuePaiement() {
   const l = Magasin.paiements();
   const incomplet = ['responsable', 'adresse', 'courriel', 'rccm'].some(k => !ENTREPRISE[k]);
-  return `<div class="haut"><div><h1>Paiement</h1><p>L’acheteur envoie l’argent sur le numéro de la boutique et donne la référence. Vous vérifiez la réception, puis vous validez la commande.</p></div></div>
+  return `<div class="haut"><div><h1>Paiement</h1><p>L’acheteur envoie l’argent sur le numéro de la boutique, puis le confirme sur le site. Vous vérifiez la réception, puis vous validez la commande.</p></div></div>
   <section class="carte verre consigne"><h2>Avant d’ouvrir un moyen de paiement</h2><ul><li>Utilisez un compte marchand au nom de la boutique, pas un compte personnel.</li><li>Ne préparez jamais un colis avant d’avoir vu l’argent dans votre application. Une capture d’écran ne suffit pas.</li><li>Dès qu’un moyen est ouvert, le mode essai s’arrête et les commandes sont réelles.</li>${incomplet ? '<li><b>Les mentions légales du site sont incomplètes. Faites les compléter avant de vendre.</b></li>' : ''}</ul></section>
   <div class="mosaique comptes">${PAIEMENTS.filter(m => m !== 'Carte bancaire').map(m => { const p = l.find(x => x.id === m) || {}; return `<form class="carte verre l6 grille compteMarchand" data-compte="${esc(m)}"><div class="titreCarte plein"><h2>${esc(m)}</h2>${pastille(p.actif ? 'Ouvert' : 'Fermé')}</div><label class="champ">Numéro qui reçoit<input name="numero" type="tel" value="${esc(p.numero)}" placeholder="+225"></label><label class="champ">Nom affiché au client<input name="titulaire" value="${esc(p.titulaire)}"></label><label class="champ plein">Lien de paiement, si vous en avez un<input name="lien" type="url" value="${esc(p.lien)}" placeholder="https://"></label><label class="bascule plein"><input type="checkbox" name="actif"${p.actif ? ' checked' : ''}>Ouvert aux acheteurs</label><p class="erreur plein" role="alert"></p><button class="bouton contour plein" type="submit">Enregistrer</button></form>`; }).join('')}</div>`;
 }
@@ -428,13 +428,19 @@ function feuilleCommande(ref) {
   ouvrir(`<header><div><h2>${esc(c.client.prenom)} ${esc(c.client.nom)}</h2><p style="margin-top:8px">${esc(c.ref)}, reçue le ${dateCourte(c.date)}</p></div><button class="bouton contour" data-fermer>Fermer</button></header>
   <div class="actes"><a class="bouton" href="https://wa.me/${international}?text=${encodeURIComponent(mot)}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="bouton contour" href="tel:+${international}">${esc(c.client.telephone)}</a></div>
   <div class="grille"><label class="champ" for="statut">Étape<select id="statut" data-ref="${esc(c.ref)}">${STATUTS.map(s => `<option${s === c.statut ? ' selected' : ''}>${s}</option>`).join('')}</select></label><label class="champ" for="reglement">Paiement, ${esc(c.paiement)}<select id="reglement" data-ref="${esc(c.ref)}">${REGLEMENTS.map(s => `<option${s === c.reglement ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
-  ${c.reglement === 'À vérifier' ? `<div class="plein preuve"><p>Référence donnée par l’acheteur : <b>${esc(c.reference)}</b></p><p>Cherchez ${argent(c.total)} dans votre application ${esc(c.paiement)} avant de valider.</p><button class="bouton" data-recu="${esc(c.ref)}">J’ai bien reçu l’argent</button></div>` : c.reference ? `<p class="plein">Référence du paiement : <b>${esc(c.reference)}</b></p>` : ''}
+  ${c.reglement === 'À vérifier' ? `<div class="plein preuve"><p>L’acheteur dit avoir envoyé <b>${argent(c.total)}</b> par ${esc(c.paiement)}${c.payeur ? ` depuis le <b>${esc(c.payeur)}</b>` : ''}.${c.reference ? ` Référence : <b>${esc(c.reference)}</b>.` : ''}</p><p>Ouvrez ${esc(c.paiement)} et cherchez ce montant${c.payeur ? ' et ce numéro' : ''}, vers ${new Date(c.date).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Ne vous fiez pas à une capture d’écran.</p>${memeMontant(c)}<button class="bouton" data-recu="${esc(c.ref)}">J’ai bien reçu l’argent</button></div>` : c.payeur || c.reference ? `<p class="plein">${c.payeur ? `Payé depuis le <b>${esc(c.payeur)}</b>. ` : ''}${c.reference ? `Référence : <b>${esc(c.reference)}</b>.` : ''}</p>` : ''}
   ${suivant && suivant !== 'Annulée' && c.statut !== 'Annulée' ? `<button class="bouton plein" data-avancer="${esc(c.ref)}">Passer à « ${suivant} »</button>` : ''}
   ${champ('transporteur', 'Transporteur', c.transporteur, `data-suivi="${esc(c.ref)}"`)}${champ('numeroSuivi', 'Numéro de suivi', c.numeroSuivi, `data-suivi="${esc(c.ref)}"`)}</div>
   <dl>${c.lignes.map(l => `<div><dt>${l.q} × ${esc(l.nom)}${l.detail ? `, ${esc(l.detail)}` : ''}</dt><dd>${argent(l.prix * l.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div><div><dt>Total</dt><dd>${argent(c.total)}</dd></div></dl>
   <div><h2>Adresse</h2><p style="margin-top:10px">${esc(c.client.quartier)}, ${esc(c.client.ville)}, ${esc(c.pays)}</p>${c.client.indications ? `<p>${esc(c.client.indications)}</p>` : ''}</div>
   <div class="blocTicket"><h2>Ticket</h2><p>${c.reglement === 'Payé' ? 'Envoyez le au client, il sert de preuve d’achat.' : 'Validez d’abord le paiement : le ticket passera à « payé ».'}</p><div class="actes"><a class="bouton${c.reglement === 'Payé' ? '' : ' contour'}" target="_blank" rel="noopener" href="https://wa.me/${international}?text=${encodeURIComponent(motTicket(c))}">Envoyer le ticket au client</a><button class="bouton contour" data-ticket="image">Image du ticket</button><button class="bouton contour" data-ticket="imprimer">Imprimer</button></div>${Ticket.html(c, true)}</div>
   <div><h2>Historique</h2><dl style="margin-top:10px">${c.historique.map(([d, s]) => `<div><dt>${esc(s)}</dt><dd>${dateCourte(d)}</dd></div>`).join('')}</dl></div>${Serveur.actif && c.essai ? `<button class="bouton contour" data-otecommande="${esc(c.ref)}">Supprimer cette commande d’essai</button>` : ''}`);
+}
+
+function memeMontant(c) {
+  const fin = x => (x.payeur || x.client.telephone).replace(/\D/g, '').slice(-8);
+  const l = Magasin.commandes().filter(x => x.ref !== c.ref && !x.essai && x.statut !== 'Annulée' && x.total === c.total && x.paiement === c.paiement && (x.reglement === 'À vérifier' || (x.reglement === 'Payé' && fin(x) === fin(c))));
+  return l.length ? `<p class="attention"><b>Même montant : ${l.slice(0, 4).map(x => esc(x.ref)).join(', ')}.</b> Vérifiez que vous avez bien reçu un paiement pour chaque commande.</p>` : '';
 }
 
 function bougerStock(c, sens) {

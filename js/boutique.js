@@ -352,6 +352,7 @@ const REFUS = {
   coordonnees: 'Vérifiez vos coordonnées : une information semble incomplète ou trop longue.',
   trop: 'Plusieurs commandes viennent déjà d’être passées avec ce numéro. Réessayez dans une heure ou écrivez à la boutique.',
   reference: 'La référence du paiement n’est pas valable. Recopiez la depuis votre SMS ou votre application.',
+  payeur: 'Le numéro qui a payé semble incomplet.',
   doublon: 'Cette référence de paiement a déjà servi pour une autre commande. Vérifiez la ou écrivez à la boutique.',
   moyen: 'Ce moyen de paiement vient d’être fermé. Rechargez la page et choisissez en un autre.',
   reseau: 'La commande n’est pas partie. Vérifiez votre connexion, puis réessayez. Votre panier est gardé.'
@@ -407,7 +408,7 @@ function paiement() {
   return `<section class="bande premiere"><div class="large">${etapes(2)}<h1>Comment payer ?</h1><form id="payer" class="caisse" novalidate><div class="regler">
     ${enEssai() ? '<p class="essai">Mode essai : aucun argent n’est prélevé. Le paiement réel s’active avec le compte marchand de la boutique.</p>' : ''}
     ${etranger ? `<p class="essai">Vous payez depuis l’étranger : votre application doit pouvoir envoyer vers la Côte d’Ivoire. Vérifiez le avant de payer, ou <a target="_blank" rel="noopener" href="${esc(lienWhatsApp(`Bonjour Koridjo Boutique, je commande depuis : ${etranger.nom}. Comment puis je vous payer ?`))}">demandez à la boutique</a>.</p>` : ''}
-    <fieldset class="tuiles"><legend class="cache">Moyen de paiement</legend>${liste.map(m => [m, PAIEMENTS.indexOf(m)]).map(([m, i]) => `<label class="tuile"><input type="radio" name="moyen" value="${esc(m)}"${m === moyen ? ' checked' : ''}><i class="pastille m${i}" aria-hidden="true"></i><span><b>${esc(m)}</b>${direct ? 'Vous envoyez le montant au numéro de la boutique, puis vous donnez la référence.' : esc(AIDE_PAIEMENT[m])}</span></label>`).join('')}</fieldset>
+    <fieldset class="tuiles"><legend class="cache">Moyen de paiement</legend>${liste.map(m => [m, PAIEMENTS.indexOf(m)]).map(([m, i]) => `<label class="tuile"><input type="radio" name="moyen" value="${esc(m)}"${m === moyen ? ' checked' : ''}><i class="pastille m${i}" aria-hidden="true"></i><span><b>${esc(m)}</b>${direct ? 'Vous envoyez le montant au numéro de la boutique, puis vous touchez « J’ai payé ».' : esc(AIDE_PAIEMENT[m])}</span></label>`).join('')}</fieldset>
     <label class="champ" for="numeroPaiement"${carte || direct ? ' hidden' : ''}>Numéro qui paie<input id="numeroPaiement" type="tel" inputmode="tel" autocomplete="tel" value="${esc(c.client.telephone)}"></label>
     <p class="erreur" id="erreur" role="alert"></p></div>
     <aside class="total"><h2>Commande ${esc(c.ref)}</h2><dl>${c.lignes.map(x => `<div><dt>${x.q} × ${esc(x.nom)}</dt><dd>${argent(x.prix * x.q)}</dd></div>`).join('')}<div><dt>Livraison, ${esc(c.zone)}</dt><dd>${argent(c.livraison)}</dd></div></dl><div class="somme"><span>À payer</span><span class="prix">${argent(c.total)}</span></div><button class="bouton" type="submit" id="boutonPayer">Payer ${argent(c.total)}</button><p class="petit">En payant, vous acceptez les <a href="#conditions">conditions de vente</a>.</p><p>Livré à ${esc(c.client.prenom)} ${esc(c.client.nom)}, ${esc(c.client.quartier)}, ${esc(c.client.ville)}. <a class="lien" href="#commande">Modifier</a></p></aside></form>
@@ -426,7 +427,7 @@ function lancerPaiement() {
   const compte = directs().find(x => x.id === moyen);
   if (compte) {
     const lien = /^https:\/\//.test(compte.lien || '') ? compte.lien : '';
-    d.innerHTML = `<h2 id="titreAttente">Payer avec ${esc(moyen)}</h2><div class="prix">${argent(e.c.total)}</div><ol class="consignes"><li>Envoyez ce montant exact au <b>${esc(compte.numero)}</b>${compte.titulaire ? `, au nom de <b>${esc(compte.titulaire)}</b>` : ''}.</li>${zoneChoisie()?.drapeau ? '<li>Choisissez l’envoi vers la Côte d’Ivoire. Les frais d’envoi s’ajoutent et sont à votre charge.</li>' : ''}<li>Vérifiez le nom affiché avant de confirmer.</li><li>Recopiez ici la référence reçue par SMS ou dans l’application.</li></ol><div class="actes"><button type="button" class="bouton contour" data-copie="${esc(compte.numero.replace(/\s/g, ''))}">Copier le numéro</button>${lien ? `<a class="bouton contour" target="_blank" rel="noopener" href="${esc(lien)}">Ouvrir ${esc(moyen)}</a>` : ''}</div><label class="champ" for="preuve">Référence du paiement<input id="preuve" autocapitalize="characters" autocomplete="off" maxlength="60"></label><p class="erreur" id="erreurPreuve" role="alert"></p><button type="button" class="bouton" data-issue="oui">J’ai payé</button><button type="button" class="bouton contour" data-annuler>Revenir</button>`;
+    d.innerHTML = `<h2 id="titreAttente">Payer avec ${esc(moyen)}</h2><div class="prix">${argent(e.c.total)}</div><ol class="consignes"><li>Envoyez ce montant exact au <b>${esc(compte.numero)}</b>${compte.titulaire ? `, au nom de <b>${esc(compte.titulaire)}</b>` : ''}.</li>${zoneChoisie()?.drapeau ? '<li>Choisissez l’envoi vers la Côte d’Ivoire. Les frais d’envoi s’ajoutent et sont à votre charge.</li>' : ''}<li>Vérifiez le nom affiché avant de confirmer.</li><li>Revenez ici et touchez « J’ai payé ».</li></ol><div class="actes"><button type="button" class="bouton contour" data-copie="${esc(compte.numero.replace(/\s/g, ''))}">Copier le numéro</button>${lien ? `<a class="bouton contour" target="_blank" rel="noopener" href="${esc(lien)}">Ouvrir ${esc(moyen)}</a>` : ''}</div><label class="champ" for="payeur">Numéro qui a envoyé l’argent<input id="payeur" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(e.c.client.telephone)}"></label><p class="erreur" id="erreurPreuve" role="alert"></p><button type="button" class="bouton" data-issue="oui">J’ai payé</button><button type="button" class="bouton contour" data-annuler>Revenir</button>`;
     d.showModal();
     return;
   }
@@ -439,11 +440,12 @@ function issuePaiement(accepte) {
   if (prixChange(e)) return;
   const moyen = $('[name=moyen]:checked').value;
   const direct = directs().length > 0;
-  const reference = direct ? $('#preuve').value.replace(/\s/g, '').toUpperCase() : undefined;
-  if (direct && !/^[A-Z0-9._-]{5,60}$/.test(reference)) { $('#erreurPreuve').textContent = 'Entrez la référence du paiement : des lettres et des chiffres, sans autre signe.'; $('#preuve').focus(); return; }
+  const payeur = direct ? $('#payeur').value.trim() : undefined;
+  const chiffres = direct ? payeur.replace(/\D/g, '').length : 0;
+  if (direct && (chiffres < 8 || chiffres > 15)) { $('#erreurPreuve').textContent = 'Le numéro qui a envoyé l’argent semble incomplet.'; $('#payeur').focus(); return; }
   $('#attente').close();
   if (!accepte) { $('#erreur').textContent = `Le paiement ${moyen} n’est pas passé. Rien n’a été débité et votre panier est gardé. Réessayez ou choisissez un autre moyen.`; $('#erreur').scrollIntoView({ block: 'center' }); return; }
-  const c = { ...e.c, paiement: moyen, reglement: direct ? 'À vérifier' : 'Payé', essai: !direct, reference };
+  const c = { ...e.c, paiement: moyen, reglement: direct ? 'À vérifier' : 'Payé', essai: !direct, payeur };
   c.historique = [...c.historique, [new Date().toISOString(), `Paiement ${direct ? 'annoncé' : 'simulé'}, ${moyen}`]];
   const b = $('#boutonPayer');
   b.disabled = true;
@@ -498,7 +500,7 @@ const mentions = () => pageTexte('Mentions légales', `
 const conditions = () => pageTexte('Conditions de vente', `
   <h2>Les prix</h2><p>Les prix sont en francs CFA. Les frais de livraison ne sont pas compris dans le prix des articles : ils s’ajoutent selon votre destination et sont affichés avant le paiement. Une promotion s’applique pendant les dates indiquées et dans la limite du stock. Les remises ne s’additionnent pas : vous payez le prix le plus bas.</p>
   <h2>La commande</h2><p>Vous choisissez vos articles, vous indiquez où livrer, puis vous vérifiez le détail et le total. Vous pouvez tout corriger jusqu’au paiement. La commande est ferme une fois le paiement accepté. Un récapitulatif avec votre numéro de commande s’affiche : gardez le, il sert à suivre votre colis. La vente est conclue en français.</p>
-  <h2>Le paiement</h2><p>Vous payez par ${esc(moyens().join(', '))}. ${directs().length ? 'Vous envoyez le montant au numéro de la boutique, puis vous donnez la référence. La boutique vérifie la réception avant de préparer le colis. Si le paiement n’est pas retrouvé, elle vous contacte.' : 'Le paiement est traité par un prestataire spécialisé.'} La boutique ne vous demande jamais votre code secret.</p>
+  <h2>Le paiement</h2><p>Vous payez par ${esc(moyens().join(', '))}. ${directs().length ? 'Vous envoyez le montant au numéro de la boutique, puis vous confirmez sur le site. La boutique vérifie la réception avant de préparer le colis. Si le paiement n’est pas retrouvé, elle vous contacte.' : 'Le paiement est traité par un prestataire spécialisé.'} La boutique ne vous demande jamais votre code secret.</p>
   <h2>La livraison</h2><p>La boutique livre à Abidjan, en Côte d’Ivoire et dans plusieurs villes d’Afrique. Les tarifs sont sur la page <a href="#livraison">Livraison</a>. La boutique vous appelle pour convenir du passage. Si une livraison ne peut pas être faite, elle vous propose une nouvelle date ou un remboursement. Hors de Côte d’Ivoire, des droits de douane peuvent être demandés à l’arrivée.</p>
   <h2>Changer d’avis</h2><p>Vous avez dix jours ouvrables après la livraison pour retourner un article, en échange ou contre remboursement, sans pénalité. Les frais de retour sont à votre charge. Prévenez la boutique avant l’envoi et rendez l’article complet et en bon état.</p>
   <h2>Un article abîmé ou qui ne marche pas</h2><p>Contactez la boutique dès que possible avec votre numéro de commande et une photo. Elle échange l’article, le répare ou vous rembourse. Dans ce cas, le retour ne vous coûte rien. Vos droits prévus par la loi restent entiers.</p>
@@ -687,7 +689,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q') { suggestions(); }
 });
 
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'preuve') { e.preventDefault(); issuePaiement(true); } if (e.key === 'Escape') { montrerCherche(false); $('#tete').classList.remove('ouvert'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'payeur') { e.preventDefault(); issuePaiement(true); } if (e.key === 'Escape') { montrerCherche(false); $('#tete').classList.remove('ouvert'); } });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#panneau,#tete')) { $('#panneau').hidden = true; $('#tete').classList.remove('ouvert'); } });
 
 document.addEventListener('submit', e => {

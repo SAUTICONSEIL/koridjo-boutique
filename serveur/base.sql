@@ -4,7 +4,7 @@ create table public.gerants (
 );
 
 create table public.catalogue (
-  genre text not null check (genre in ('produits', 'categories', 'zones', 'offres')),
+  genre text not null check (genre in ('produits', 'categories', 'zones', 'offres', 'paiements')),
   id text not null check (length(id) between 1 and 80),
   rang integer not null default 0,
   donnees jsonb not null check (jsonb_typeof(donnees) = 'object' and not (donnees ? 'cout')),
@@ -55,7 +55,7 @@ grant select, update, delete on public.commandes to authenticated;
 create policy "un gerant voit sa ligne" on public.gerants for select to authenticated using (utilisateur = (select auth.uid()));
 create policy "catalogue visible par tous" on public.catalogue for select to anon, authenticated using (
   (select prive.est_gerant())
-  or (genre in ('categories', 'zones'))
+  or (genre in ('categories', 'zones', 'paiements'))
   or (genre = 'produits' and donnees->>'etat' is distinct from 'masque')
   or (genre = 'offres' and (donnees->>'debut')::timestamptz <= now() + interval '10 minutes' and (donnees->>'fin')::timestamptz > now() and donnees->>'pause' is distinct from 'true')
 );
@@ -67,9 +67,12 @@ create policy "le gerant voit les commandes" on public.commandes for select to a
 create policy "le gerant modifie les commandes" on public.commandes for update to authenticated using ((select prive.est_gerant())) with check ((select prive.est_gerant()));
 create policy "le gerant supprime les commandes" on public.commandes for delete to authenticated using ((select prive.est_gerant()));
 
-create function prive.commander(p jsonb) returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
+CREATE OR REPLACE FUNCTION prive.commander(p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
   c jsonb := p->'client';
   z jsonb;
@@ -82,6 +85,8 @@ declare
   couts jsonb := '{}';
   besoins jsonb := '{}';
   essai boolean := coalesce((select valeur = 'true' from public.reglages where cle = 'paiement_essai'), true);
+  direct boolean := exists (select 1 from public.catalogue where genre = 'paiements' and donnees->>'actif' = 'true');
+  preuve text := upper(regexp_replace(coalesce(p->>'reference', ''), '\s', '', 'g'));
   tel text := regexp_replace(coalesce(c->>'telephone', ''), '\D', '', 'g');
   rf text := p->>'ref';
   moyen text := coalesce(p->>'moyen', '');
@@ -96,6 +101,7 @@ declare
   combinaison text;
   cle_stock text;
   suivi text;
+  payeur text := trim(coalesce(nullif(trim(p->>'payeur'), ''), c->>'telephone', ''));
   reste integer;
   cle text;
   poids numeric;
@@ -117,6 +123,7 @@ begin
     return jsonb_build_object('erreur', 'coordonnees');
   end if;
 
+  essai := essai and not direct;
   perform pg_advisory_xact_lock(hashtext('commande'));
   if rf ~ '^KB[0-9]{10}$' then
     select * into deja from public.commandes where ref = rf;
@@ -198,6 +205,12 @@ begin
   total := total + coalesce(frais, 0);
   if total is distinct from (p->>'attendu')::numeric then return jsonb_build_object('erreur', 'prix'); end if;
   if frais is not null and moyen not in ('Wave', 'Orange Money', 'MTN Mobile Money', 'Moov Money', 'Carte bancaire') then return jsonb_build_object('erreur', 'moyen'); end if;
+  if frais is not null and direct then
+    if not exists (select 1 from public.catalogue where genre = 'paiements' and id = moyen and donnees->>'actif' = 'true') then return jsonb_build_object('erreur', 'moyen'); end if;
+    if length(payeur) > 30 or length(regexp_replace(payeur, '\D', '', 'g')) not between 8 and 15 then return jsonb_build_object('erreur', 'payeur'); end if;
+    if preuve <> '' and preuve !~ '^[A-Z0-9._-]{5,60}$' then return jsonb_build_object('erreur', 'reference'); end if;
+    if preuve <> '' and exists (select 1 from public.commandes where donnees->>'reference' = preuve) then return jsonb_build_object('erreur', 'doublon'); end if;
+  end if;
 
   while rf is null or exists (select 1 from public.commandes where ref = rf) loop
     rf := 'KB' || to_char(now() at time zone 'utc', 'YYMMDD') || lpad(floor(random() * 10000)::text, 4, '0');
@@ -206,21 +219,27 @@ begin
   d := jsonb_build_object(
     'ref', rf, 'date', instant,
     'statut', case when frais is null then 'À confirmer' else 'Nouvelle' end,
-    'reglement', case when frais is not null and essai then 'Payé' else 'En attente' end,
+    'reglement', case when frais is not null and essai then 'Payé' when frais is not null and direct then 'À vérifier' else 'En attente' end,
     'paiement', case when frais is null then 'À définir' else moyen end,
     'client', jsonb_build_object('prenom', trim(c->>'prenom'), 'nom', trim(c->>'nom'), 'telephone', trim(c->>'telephone'), 'email', trim(coalesce(c->>'email', '')), 'ville', trim(c->>'ville'), 'quartier', trim(c->>'quartier'), 'indications', trim(coalesce(c->>'indications', ''))),
     'zone', z->>'nom', 'pays', coalesce(z->>'pays', case when z->>'groupe' = 'Autres pays' then z->>'nom' else 'Côte d’Ivoire' end),
-    'lignes', lignes, 'livraison', frais, 'total', total, 'essai', essai,
-    'historique', jsonb_build_array(jsonb_build_array(instant, 'Nouvelle')) || case when frais is not null and essai then jsonb_build_array(jsonb_build_array(instant, 'Paiement simulé, ' || moyen)) else '[]'::jsonb end
+    'lignes', lignes, 'livraison', frais, 'total', total, 'essai', essai, 'reference', case when frais is not null and direct then nullif(preuve, '') end, 'payeur', case when frais is not null and direct then payeur end,
+    'historique', jsonb_build_array(jsonb_build_array(instant, 'Nouvelle')) || case when frais is not null and essai then jsonb_build_array(jsonb_build_array(instant, 'Paiement simulé, ' || moyen)) when frais is not null and direct then jsonb_build_array(jsonb_build_array(instant, 'Paiement annoncé, ' || moyen)) else '[]'::jsonb end
   );
   insert into public.commandes (ref, telephone, donnees, couts) values (rf, tel, d, couts);
   return d;
-end $$;
+end $function$;
 
 create function prive.suivre(r text, t text) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
-  select jsonb_build_object('statut', donnees->'statut', 'historique', donnees->'historique', 'transporteur', donnees->'transporteur', 'numeroSuivi', donnees->'numeroSuivi')
+  select jsonb_build_object(
+    'ref', donnees->'ref', 'date', donnees->'date', 'statut', donnees->'statut', 'historique', donnees->'historique',
+    'transporteur', donnees->'transporteur', 'numeroSuivi', donnees->'numeroSuivi',
+    'lignes', donnees->'lignes', 'livraison', donnees->'livraison', 'total', donnees->'total', 'zone', donnees->'zone',
+    'paiement', donnees->'paiement', 'reglement', donnees->'reglement', 'reference', donnees->'reference', 'essai', donnees->'essai',
+    'client', jsonb_build_object('prenom', donnees->'client'->'prenom', 'nom', donnees->'client'->'nom')
+  )
   from public.commandes
   where ref = upper(trim(r)) and length(regexp_replace(t, '\D', '', 'g')) >= 8 and right(telephone, 8) = right(regexp_replace(t, '\D', '', 'g'), 8)
 $$;

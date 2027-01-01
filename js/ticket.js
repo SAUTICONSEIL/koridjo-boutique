@@ -27,6 +27,7 @@ const Ticket = {
     });
     l.push(['trait'], ['rang', 'Articles', argent(articles)], ['rang', `Livraison ${c.zone}`, argent(c.livraison)], ['trait'], ['total', c.livraison === null ? 'HORS LIVRAISON' : 'TOTAL', argent(c.total)], ['etat', ...Ticket.etat(c)]);
     if (c.reference) l.push(['petitCentre', `Référence ${c.reference}`]);
+    if (gerant && c.payeur) l.push(['petitCentre', `Envoyé depuis ${c.payeur}`]);
     l.push(['trait']);
     const k = c.client;
     if (gerant) {
